@@ -316,9 +316,14 @@ test("approved: a console tab the reader took to another site is not closed", as
   net.device.holdApproval = true;
   const popup = await startFromPopup();
   const tab = await theConsoleTab();
-  const consolePage = ext.context.pages().find((p) => p.url().startsWith(SIGN_IN_ORIGIN));
-  expect(consolePage, "the page of the tab Guard opened").toBeTruthy();
-  await consolePage!.goto(`https://${CLEAN}/`);
+  // chrome.tabs lists the tab before Playwright has the page attached, so wait for the page too.
+  await expect
+    .poll(() => ext.context.pages().some((p) => p.url().startsWith(SIGN_IN_ORIGIN)), {
+      message: "the page of the tab Guard opened",
+    })
+    .toBe(true);
+  const consolePage = ext.context.pages().find((p) => p.url().startsWith(SIGN_IN_ORIGIN))!;
+  await consolePage.goto(`https://${CLEAN}/`);
 
   net.device.holdApproval = false;
   net.device.approveVisited = true;
@@ -326,7 +331,7 @@ test("approved: a console tab the reader took to another site is not closed", as
   await expect(popup.locator("#signin-done h3")).toHaveText("Signed in.");
   // The answer reads approved only after the worker has dealt with the tab.
   expect(await tabExists(tab.id), "the tab the reader took elsewhere is left open").toBe(true);
-  await consolePage!.close();
+  await consolePage.close();
   await popup.close();
 });
 
