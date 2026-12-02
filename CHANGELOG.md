@@ -2,6 +2,29 @@
 
 What changed for people who use Whisper Guard, newest release first.
 
+## 2.8.0
+
+No new permissions, no new endpoints, and no new data collected.
+
+### New
+
+- The panel is one scrolling page that opens on the verdict for the site, with seven facts and the path the answer took, then the link check and page scan, then what this browser has done in the last 24 hours.
+- An Auto, Light or Dark switch in the panel header.
+- First run is a three-step setup in place of the welcome page.
+- Settings are grouped into five sections with a side menu.
+- After Guard holds a click, the panel asks once whether you want to sign in. It shows the sign-in code, a countdown and the next step.
+- Firefox puts Guard's button on the toolbar when you install it.
+
+### Improved
+
+- New look: Whisper colours and fonts across the panel, the toolbar icon, the click-hold card, the password-field caution, the look-alike bar and the full-page stop.
+- The toolbar icon is a coloured tile that shows the verdict.
+- The panel never opens blank. It shows a loader until the whole verdict is in, then the answer.
+
+### Fixed
+
+- The address reservation in protection finishes and shows each step.
+
 ## 2.7.2
 
 No new permissions, no new endpoints, and no new data collected.
