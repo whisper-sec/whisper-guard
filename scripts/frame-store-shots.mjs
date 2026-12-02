@@ -110,12 +110,17 @@ export const STORE_SHOTS = Object.freeze([
 /** The tiles a capture may record: the verdict tiles, and NOT CHECKED, which an extension page (the stop page) carries. */
 const TILE_STATES = [...VERDICT_STATES, "neutral"];
 
+// The frame's faces get family names no machine has installed, so the frame
+// always renders from these files and an installed Lato or JetBrains Mono can
+// neither stand in for them nor make the font check pass on one machine only.
+const SANS = "Store Frame Lato";
+const MONO = "Store Frame Mono";
 const FONTS = [
-  ["Lato", 400, "lato-latin-400-normal.woff2"],
-  ["Lato", 700, "lato-latin-700-normal.woff2"],
-  ["Lato", 900, "lato-latin-900-normal.woff2"],
-  ["JetBrains Mono", 400, "jetbrains-mono-latin-400-normal.woff2"],
-  ["JetBrains Mono", 700, "jetbrains-mono-latin-700-normal.woff2"],
+  [SANS, 400, "lato-latin-400-normal.woff2"],
+  [SANS, 700, "lato-latin-700-normal.woff2"],
+  [SANS, 900, "lato-latin-900-normal.woff2"],
+  [MONO, 400, "jetbrains-mono-latin-400-normal.woff2"],
+  [MONO, 700, "jetbrains-mono-latin-700-normal.woff2"],
 ];
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -138,7 +143,7 @@ function css() {
   return `${faces}
 *{box-sizing:border-box}
 html,body{margin:0;width:${CANVAS.width}px;height:${CANVAS.height}px;overflow:hidden;background:#06060c}
-#canvas{position:relative;width:${CANVAS.width}px;height:${CANVAS.height}px;overflow:hidden;background:${BG};color:#eeeef0;font-family:Lato,"Helvetica Neue",Arial,sans-serif}
+#canvas{position:relative;width:${CANVAS.width}px;height:${CANVAS.height}px;overflow:hidden;background:${BG};color:#eeeef0;font-family:"${SANS}","Helvetica Neue",Arial,sans-serif}
 h1{margin:0;font-weight:900;letter-spacing:-0.02em}
 .sub{margin:0;color:#c9c4dd}
 #head{position:absolute;left:0;right:0;top:0;height:${HEAD_H}px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:0 40px}
@@ -147,7 +152,7 @@ h1{margin:0;font-weight:900;letter-spacing:-0.02em}
 #panel{position:absolute;left:${(CANVAS.width - PANEL_W) / 2}px;top:${HEAD_H}px;width:${PANEL_W}px;bottom:0;border-radius:14px 14px 0 0;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,0.14),0 -10px 80px rgba(122,92,224,0.35);background:#010103}
 #bar{height:${BAR_H}px;background:#24242e;display:flex;align-items:center;gap:12px;padding:0 14px}
 .dots{display:flex;gap:7px}.dots i{width:11px;height:11px;border-radius:50%;background:#5f5f70}
-.pill{flex:1;height:28px;border-radius:999px;background:#1a1a22;display:flex;align-items:center;padding:0 14px;font-family:"JetBrains Mono",monospace;font-size:13px;color:#d8d8e4;white-space:nowrap;overflow:hidden}
+.pill{flex:1;height:28px;border-radius:999px;background:#1a1a22;display:flex;align-items:center;padding:0 14px;font-family:"${MONO}",monospace;font-size:13px;color:#d8d8e4;white-space:nowrap;overflow:hidden}
 .pill.malicious{color:#f87171}.pill.suspicious{color:#fbbf24}
 #tile{width:32px;height:32px;display:block}
 #cap{display:block}
@@ -184,11 +189,14 @@ function readSidecar(rawDir) {
 /** In-page checks on the laid-out frame. Returns a list of failures. */
 async function checkLayout(page, shot, tile) {
   return page.evaluate(
-    async ({ shot, tile, canvas }) => {
+    async ({ shot, tile, canvas, fonts }) => {
       const fails = [];
       const r = (el) => el.getBoundingClientRect();
-      await document.fonts.ready;
-      for (const spec of ["900 50px Lato", "400 13px 'JetBrains Mono'"]) {
+      // A face loads only when something on the page uses it, and the popup
+      // layout has no monospace text, so load every face before checking it.
+      const specs = fonts.map(([fam, w]) => `${w} 16px "${fam}"`);
+      await Promise.all(specs.map((spec) => document.fonts.load(spec).catch(() => [])));
+      for (const spec of specs) {
         if (!document.fonts.check(spec)) fails.push(`font not loaded: ${spec}`);
       }
       const img = document.getElementById("cap");
@@ -223,7 +231,7 @@ async function checkLayout(page, shot, tile) {
       }
       return fails;
     },
-    { shot, tile, canvas: CANVAS },
+    { shot, tile, canvas: CANVAS, fonts: FONTS },
   );
 }
 
