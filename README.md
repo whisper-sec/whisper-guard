@@ -385,6 +385,7 @@ npm run e2e              # hermetic: protection, dashboard, egress, Active Shiel
 npm run e2e:firefox      # web-ext lint (zero findings) + headless load gate
 WHISPER_GUARD_E2E_KEY=... npm run e2e:live   # against the real production graph
 npx playwright test e2e/screenshots.spec.ts  # regenerate shots/
+npm run store-shots      # rebuild, capture and frame the five store images
 npx playwright test e2e/review.spec.ts       # render every surface, both
                                              # schemes, into shots-review/
 ```
