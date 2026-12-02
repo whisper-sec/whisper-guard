@@ -17,7 +17,8 @@
     "e2e:consent-live": "playwright test --project=live e2e/consent-live.spec.ts",
     "e2e:all": "playwright test",
     "e2e:firefox": "node scripts/e2e-firefox.mjs",
-    "shots": "npm run build && playwright test --project=hermetic e2e/screenshots.spec.ts e2e/overhaul.spec.ts"
+    "shots": "npm run build && playwright test --project=hermetic e2e/screenshots.spec.ts e2e/overhaul.spec.ts",
+    "store-shots": "npm run build && playwright test --project=hermetic e2e/screenshots.spec.ts --grep @store && node scripts/frame-store-shots.mjs"
   },
   "license": "MIT",
   "author": "Whisper Security (viaGraph B.V.)",

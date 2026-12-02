@@ -7,28 +7,36 @@
 //
 //   npx playwright test e2e/screenshots.spec.ts
 //
+// The five store screenshots are captured here too, by the tests tagged
+// @store, at the exact size of their slot in scripts/frame-store-shots.mjs;
+// `npm run store-shots` runs them and then composes the listing images.
+//
 // Output: shots/*.png plus the composed toolbar-state strip. The gallery
 // page (shots/index.html) references these files. The panel's own
 // protection states (offered, protected, refused, proxy taken) and its
 // light rendering are captured by e2e/protect.spec.ts, which proves them.
 
 import { test, expect } from "@playwright/test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { STORE_SHOTS } from "../scripts/frame-store-shots.mjs";
 import { E2ENetwork, MOCK_API_KEY as MOCK_KEY } from "./helpers/servers";
+import { BAR_FN, ClosedShadow, SNAPSHOT_FN, type BarSnapshot, type CardSnapshot } from "./helpers/closed-shadow";
 import {
   launchExtension,
   makeShieldDist,
   openDashboard,
   openGraphDrawers,
   openPopup,
+  tabIds,
   markHostBlocked,
   setKey,
   settlePopup,
   setSettings,
   visit,
+  iconState,
   waitForIcon,
   type Extension,
   type IconState,
@@ -190,20 +198,6 @@ async function pageShots(
     await assertScheme(page, scheme, file);
     await page.screenshot({ path: join(SHOTS, file), fullPage: true });
   }
-}
-
-/**
- * The store canvas is 1280x800. A capture meant for it is taken at that
- * aspect and NOT full-page, so the framed result fills the canvas instead
- * of shrinking a tall page into an illegible strip.
- */
-async function storeShot(page: import("@playwright/test").Page, name: string): Promise<void> {
-  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(400);
-  await assertScheme(page, "dark", `${name}.png`);
-  await page.screenshot({ path: join(SHOTS, `${name}.png`) });
 }
 
 /**
@@ -431,7 +425,6 @@ test("full-page warning", async () => {
   await expect(page.locator("#ev-completeness")).toContainText("joins read");
   await expect(page.locator("#evidence .ev-figure").first()).toBeVisible();
   await pageShots(page, "warning", { width: 1100, height: 720 });
-  await storeShot(page, "warning-store");
   await page.close();
 });
 
@@ -490,11 +483,6 @@ test("dashboard: This browser (keyless keystone), graph-enriched destinations", 
   await expect(dash.locator("#b-ledger")).toContainText("WorkMail", { timeout: 15_000 });
   await dash.waitForTimeout(700);
   await pageShots(dash, "dashboard-this-browser", { width: 1180, height: 1500 });
-  // A store screenshot is 1280x800, so a 1180x1500 full-page capture scales
-  // to a 531px-wide thumbnail with black either side and nothing legible in
-  // it. Capture the viewport instead: it fills the store canvas and a reader
-  // can actually read it. (Only visible by looking at the framed result.)
-  await storeShot(dash, "dashboard-this-browser-store");
   await dash.close();
 });
 
@@ -524,7 +512,6 @@ test("dashboard: Fleet total (keyed) and Per-endpoint drill (keyed)", async () =
   await expect(ep.locator("#e-drill-body")).toContainText("Co-hosted", { timeout: 15_000 });
   await ep.waitForTimeout(800);
   await pageShots(ep, "dashboard-endpoint", { width: 1180, height: 1600 });
-  await storeShot(ep, "dashboard-endpoint-store");
 
   // The governor, on its own. This is the card that turns a protection from
   // a promise into a count over this endpoint's own destinations, and it is
@@ -719,5 +706,264 @@ test("popup: the calm 'handled quietly today' line, with the counts that interru
   await popup.locator("#today-breakdown").scrollIntoViewIfNeeded();
   await popup.screenshot({ path: join(SHOTS, "popup-today.png") });
   await popup.close();
+  await page.close();
+});
+
+// ------------------------------------------------------------ store images
+//
+// The raw captures behind the five store screenshots. Each is taken at the
+// pixel size of its slot in scripts/frame-store-shots.mjs and records the
+// toolbar tile state Guard really set, so the composer draws what happened
+// rather than what the board shows. Nothing here is drawn for the camera: a
+// real stop, a real bar, a real held click, the real popup and the real
+// Settings page, against the hermetic mock.
+
+const STORE = Object.fromEntries(STORE_SHOTS.map((s) => [s.id, s]));
+const SIDECAR = join(SHOTS, "store-shots.json");
+
+/** Both invented and checked as unregistered over RDAP (`com` and `app`) before use. */
+const STOP_HOST = "secure-wallet-restore.app";
+const CLEAN_HOST = "lumen-notes-example.com";
+
+/** Merge one shot's record into the sidecar the composer reads. */
+function recordStore(id: string, entry: { tile: string | null; address: string }): void {
+  let all: Record<string, unknown> = {};
+  if (existsSync(SIDECAR)) all = JSON.parse(readFileSync(SIDECAR, "utf8")) as Record<string, unknown>;
+  all[id] = entry;
+  const sorted = Object.fromEntries(Object.entries(all).sort(([a], [b]) => a.localeCompare(b)));
+  writeFileSync(SIDECAR, `${JSON.stringify(sorted, null, 2)}\n`);
+}
+
+/** Wait until fonts are loaded and two frames have painted, so layout is stable. */
+async function settleFrames(page: import("@playwright/test").Page): Promise<void> {
+  await page.evaluate(
+    async () => {
+      await document.fonts.ready;
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    },
+  );
+}
+
+/** Capture the viewport at the slot size of shot `id`, dark, reduced motion, nothing scaled. */
+async function storeCapture(page: import("@playwright/test").Page, id: string, ownGround = true): Promise<void> {
+  const shot = STORE[id]!;
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: shot.slot.width, height: shot.slot.height });
+  await settleFrames(page);
+  // A third-party page (shots 2 and 3) paints its own ground; only the
+  // extension's pages follow the scheme.
+  if (ownGround) await assertScheme(page, "dark", shot.raw);
+  await page.screenshot({ path: join(SHOTS, shot.raw) });
+}
+
+test("store 01 should capture the real stop of a phishing host before it loads", { tag: "@store" }, async () => {
+  await setKey(ext, MOCK_KEY);
+  await setSettings(ext, { shield: true, amberBanner: true, fieldGuard: true, cloudCheck: true });
+  net.setVerdict(STOP_HOST, {
+    band: "CRITICAL", coverage: "malicious-evidenced", label: "credential-phishing suspect",
+  });
+  net.setExplain(STOP_HOST, [
+    {
+      indicator: STOP_HOST, type: "domain", found: true, level: "CRITICAL", score: 17.2,
+      explanation: `${STOP_HOST} is listed in 2 threat feed(s).`,
+      sources: [
+        { feedId: "openphish", firstSeen: "2026-07-02T00:00:00Z" },
+        { feedId: "phishtank", firstSeen: "2026-07-01T00:00:00Z" },
+      ],
+    },
+  ]);
+  net.setEnrich(STOP_HOST, { ip: "192.0.2.66", city: "Montreal, CA", country: "CA", asn: "AS64550", owner: "Bad Hosting LLC", asnName: "BADHOST - Bad Hosting LLC", verdict: "CRITICAL", prefix: "192.0.2.0/24", threatNeighbors: 9 });
+  net.setCohost(STOP_HOST, { ip: "192.0.2.66", cohosted: 37, prefix: "192.0.2.0/24", threatNeighbors: 9 });
+  const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString();
+  net.setHistory(STOP_HOST, [{ createDate: twoDaysAgo, updateDate: twoDaysAgo }]);
+
+  // A real stop, as the warning-block-state spec drives it. The first visit
+  // is the one that finds the verdict and installs the block rule; the page
+  // says "Nothing on it has loaded." only when the rule sends the tab, which is
+  // every later visit, and that visit is the picture.
+  const first = await ext.context.newPage();
+  await first.goto(`https://${STOP_HOST}/`, { waitUntil: "commit" });
+  await first.waitForURL((u) => u.href.includes("warning.html"), { timeout: 15_000 });
+  await expect(first.locator("main")).toHaveAttribute("data-state", "stopped");
+  await first.close();
+  const before = await tabIds(ext);
+  const page = await ext.context.newPage();
+  await page.goto(`https://${STOP_HOST}/`, { waitUntil: "commit" });
+  await page.waitForURL((u) => u.href.includes("warning.html"), { timeout: 15_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-state", "stopped");
+  await expect(page.locator("#detail")).toContainText("Nothing on it has loaded.");
+  await expect(page.locator("#ev-completeness")).toContainText("joins read", { timeout: 15_000 });
+  await expect(page.locator("#evidence .ev-figure").first()).toBeVisible();
+  await storeCapture(page, "01");
+  await expect(page.locator("#detail")).toContainText("Nothing on it has loaded.");
+
+  // The tile Guard really set on this tab, recorded as observed and drawn as
+  // recorded. The stop page is an extension page with no public hostname, so
+  // Guard paints the NOT CHECKED tile on it, not the red one; the frame draws
+  // that. The shot fails only if the tile is neither of the two states a
+  // stopped tab can carry, and never draws a state the product did not set.
+  const stoppedTab = (await tabIds(ext)).find((id) => !before.includes(id)) ?? -1;
+  expect(stoppedTab, "the stop page's tab").toBeGreaterThan(-1);
+  const tile = await iconState(ext, stoppedTab);
+  expect(["neutral", "malicious"], "the toolbar tile Guard set on the stop page").toContain(tile);
+  recordStore("01", { tile, address: STOP_HOST });
+  await page.close();
+});
+
+test("store 02 should capture the look-alike bar with its go-to-real control", { tag: "@store" }, async () => {
+  await setKey(ext, null);
+  await setSettings(ext, { shield: true, amberBanner: true, fieldGuard: true, cloudCheck: true });
+  const HOST = "paypa1-checkout-secure.com";
+  net.setPage(
+    HOST,
+    `<!doctype html>
+<html><head><title>Sign in</title><meta charset="utf-8"></head>
+<body style="margin:0;min-height:100vh;display:flex;flex-direction:column;font:16px/1.5 system-ui,sans-serif;background:#F4F5F7;color:#1C1917">
+  <div style="max-width:380px;width:100%;box-sizing:border-box;margin:120px auto 0;background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:32px">
+    <h1 style="font-size:22px;margin:0 0 20px">Sign in to your account</h1>
+    <label style="display:block;font-size:13px;color:#57534E">Email</label>
+    <input type="email" style="width:100%;box-sizing:border-box;margin:4px 0 16px;padding:10px;border:1px solid #D1D5DB;border-radius:8px">
+    <label style="display:block;font-size:13px;color:#57534E">Password</label>
+    <input type="password" style="width:100%;box-sizing:border-box;margin:4px 0 24px;padding:10px;border:1px solid #D1D5DB;border-radius:8px">
+    <div style="background:#0F766E;color:#fff;text-align:center;padding:11px;border-radius:8px;font-weight:600">Log in</div>
+  </div>
+  <p style="margin:auto 0 0;padding:20px;text-align:center;font-size:13px;color:#78716C;border-top:1px solid #E5E7EB">Help · Privacy · Terms · Contact us</p>
+</body></html>`,
+  );
+  const { page, tabId } = await visit(ext, `https://${HOST}/`);
+  const tile = await waitForIcon(ext, tabId, ["suspicious"]);
+  await page.setViewportSize({ width: STORE["02"]!.slot.width, height: STORE["02"]!.slot.height });
+  await expect
+    .poll(async () => page.locator("div[style*='2147483647']").count(), { timeout: 15_000 })
+    .toBeGreaterThan(0);
+  const shadow = await ClosedShadow.open(ext.context, page);
+  let bar: BarSnapshot | null = null;
+  await expect.poll(async () => (bar = await shadow.call<BarSnapshot>(BAR_FN)) !== null, { timeout: 10_000 }).toBe(true);
+  expect(bar!.go?.text, "the bar offers the real address").toBe("Go to the real paypal.com");
+  expect(bar!.sentence?.text).toContain("looks like paypal.com");
+  await shadow.close();
+  await storeCapture(page, "02", false);
+  recordStore("02", { tile, address: HOST });
+  await page.close();
+  await setSettings(ext, { shield: false });
+});
+
+test("store 03 should capture a held click with Go back and Proceed anyway", { tag: "@store" }, async () => {
+  await setKey(ext, null);
+  await setSettings(ext, { shield: true, cloudCheck: true });
+  const HOST = "daily-reading-example.com";
+  net.setVerdict(HOST, { band: "NONE", coverage: "known-clean", label: "clean" });
+  net.setPage(
+    HOST,
+    `<!doctype html>
+<html><head><title>${HOST}</title><meta charset="utf-8"></head>
+<body style="margin:0;min-height:100vh;display:flex;flex-direction:column;font:16px/1.6 system-ui,sans-serif;background:#FAFAF9;color:#1C1917">
+  <div style="max-width:640px;margin:56px auto 0;padding:0 24px">
+    <p style="color:#78716C;font-size:13px;letter-spacing:.08em;text-transform:uppercase">Inbox</p>
+    <h1 style="font-size:26px;margin:.2em 0 .6em">Your parcel could not be delivered</h1>
+    <p>We tried to deliver your parcel today and could not reach you. Confirm
+    your address and the redelivery fee to release the shipment.</p>
+    <p style="margin:28px 0">
+      <a id="lure" href="https://${LOOKALIKE}/redelivery/confirm?ref=8812"
+         style="background:#0F766E;color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:600">
+        Confirm my address</a>
+    </p>
+  </div>
+  <p style="margin:auto 0 0;padding:20px;text-align:center;color:#78716C;font-size:13px;border-top:1px solid #E7E5E4">You are receiving this because a parcel was booked in your name. Replies to this address are not read.</p>
+</body></html>`,
+  );
+  const { page, tabId } = await visit(ext, `https://${HOST}/`);
+  const tile = await waitForIcon(ext, tabId, ["benign"]);
+  await page.setViewportSize({ width: STORE["03"]!.slot.width, height: STORE["03"]!.slot.height });
+  net.clearLog();
+  await page.click("#lure");
+  await expect
+    .poll(async () => page.locator("div[style*='2147483647']").count(), { timeout: 10_000 })
+    .toBeGreaterThan(0);
+  const shadow = await ClosedShadow.open(ext.context, page);
+  let card: CardSnapshot | null = null;
+  await expect.poll(async () => (card = await shadow.call<CardSnapshot>(SNAPSHOT_FN)) !== null, { timeout: 10_000 }).toBe(true);
+  await shadow.close();
+  const text = JSON.stringify(card);
+  expect(text, "the hold card offers Go back").toContain("Go back");
+  expect(text, "the hold card offers Proceed anyway").toContain("Proceed anyway");
+  // Held: the tab never moved and the target was never contacted.
+  expect(page.url()).toBe(`https://${HOST}/`);
+  expect(net.requestsTo(LOOKALIKE).filter((r) => r.scheme === "https")).toHaveLength(0);
+  await storeCapture(page, "03", false);
+  expect(page.url()).toBe(`https://${HOST}/`);
+  expect(net.requestsTo(LOOKALIKE).filter((r) => r.scheme === "https")).toHaveLength(0);
+  recordStore("03", { tile, address: HOST });
+  await page.keyboard.press("Escape");
+  await page.close();
+  await setSettings(ext, { shield: false });
+});
+
+test("store 04 should capture the popup verdict at device scale 2", { tag: "@store" }, async () => {
+  await setKey(ext, MOCK_KEY);
+  await setSettings(ext, { cloudCheck: true });
+  net.setVerdict(CLEAN_HOST, { band: "NONE", coverage: "known-clean", label: "clean" });
+  net.setEnrich(CLEAN_HOST, { ip: "198.51.100.52", city: "London, GB", country: "GB", asn: "AS64540", owner: "MediaCo plc", asnName: "MEDIACO - MediaCo plc", verdict: "NONE", prefix: "198.51.100.0/24" });
+  net.setIdentify(CLEAN_HOST, [{ host: CLEAN_HOST, canonical_name: "MediaCo", category: "media", roles: [] }]);
+  net.setHistory(CLEAN_HOST, [{ createDate: "2021-03-04T00:00:00Z", updateDate: "2026-06-01T00:00:00Z" }]);
+  net.setDensity("AS64540", { listedIps: 412, announcedIpv4: 1024, routedPrefixes: 4 });
+  // The popup lists the hosts blocked this session. The earlier shots stopped
+  // two of the fixture's, which would sit in the picture and say nothing
+  // about this site, so the list starts empty, as it does for a new user.
+  await ext.sw.evaluate(async () => chrome.storage.session.remove("blocked"));
+  const { page, tabId } = await visit(ext, `https://${CLEAN_HOST}/`);
+  await waitForIcon(ext, tabId, ["benign"]);
+  const popup = await openPopup(ext, tabId);
+  await settlePopup(popup, { colorScheme: "dark", width: 400, height: 600 });
+  await expect(popup.locator("#facts-count")).toContainText("7/7", { timeout: 15_000 });
+  await assertScheme(popup, "dark", STORE["04"]!.raw);
+
+  // Device scale 2, not an upscale: the page is laid out at 400 x 400 CSS px
+  // and rendered at twice the density, which is the 800 x 800 slot.
+  const slot = STORE["04"]!.slot;
+  const cdp = await ext.context.newCDPSession(popup);
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    width: slot.width / 2, height: slot.height / 2, deviceScaleFactor: 2, mobile: false,
+  });
+  await expect.poll(() => popup.evaluate(() => window.innerWidth), { timeout: 5_000 }).toBe(slot.width / 2);
+  await settleFrames(popup);
+  // The graph-size readout shows the hermetic fixture's number, not a real
+  // one, so it stays out of the published picture.
+  await popup.addStyleTag({ content: "#scale{visibility:hidden}" });
+  await expect(popup.locator("#scale")).toBeHidden();
+  // The verdict line and the facts counter are inside the captured region.
+  const inside = await popup.evaluate((h) => {
+    const bottom = (id: string): number => document.getElementById(id)?.getBoundingClientRect().bottom ?? Infinity;
+    return { chip: bottom("band-chip"), facts: bottom("facts-count"), h };
+  }, slot.height / 2);
+  expect(inside.chip, "the verdict line is in the captured region").toBeLessThan(inside.h);
+  expect(inside.facts, "the facts counter is in the captured region").toBeLessThan(inside.h);
+  await expect(popup.locator("body")).toContainText("NO KNOWN THREAT");
+  const shot = (await cdp.send("Page.captureScreenshot", { format: "png" })) as { data: string };
+  writeFileSync(join(SHOTS, STORE["04"]!.raw), Buffer.from(shot.data, "base64"));
+  await cdp.send("Emulation.clearDeviceMetricsOverride");
+  await cdp.detach();
+  recordStore("04", { tile: null, address: CLEAN_HOST });
+  await popup.close();
+  await page.close();
+});
+
+test("store 05 should capture the Privacy section of Settings", { tag: "@store" }, async () => {
+  await setKey(ext, null);
+  const page = await ext.context.newPage();
+  await page.setViewportSize({ width: STORE["05"]!.slot.width, height: STORE["05"]!.slot.height });
+  await page.goto(`chrome-extension://${ext.id}/options.html#privacy`);
+  await expect(page.locator("#privacy .leaves")).toBeVisible();
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.locator("#privacy").scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    const el = document.getElementById("privacy")!;
+    const top = el.getBoundingClientRect().top + window.scrollY - 24;
+    window.scrollTo(0, top);
+  });
+  await settleFrames(page);
+  await expect(page.locator("#privacy .leaves")).toBeInViewport();
+  await storeCapture(page, "05");
+  recordStore("05", { tile: null, address: "Whisper Guard \u00b7 Settings \u00b7 Privacy" });
   await page.close();
 });

@@ -1,0 +1,22 @@
+{
+  "01": {
+    "tile": "neutral",
+    "address": "secure-wallet-restore.app"
+  },
+  "02": {
+    "tile": "suspicious",
+    "address": "paypa1-checkout-secure.com"
+  },
+  "03": {
+    "tile": "benign",
+    "address": "daily-reading-example.com"
+  },
+  "04": {
+    "tile": null,
+    "address": "lumen-notes-example.com"
+  },
+  "05": {
+    "tile": null,
+    "address": "Whisper Guard · Settings · Privacy"
+  }
+}

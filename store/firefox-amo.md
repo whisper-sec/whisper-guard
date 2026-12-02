@@ -223,4 +223,11 @@ The full text behind the paste-ready notes above.
 
 ## Screenshots
 
-Same set as the Chrome listing, from `shots/`.
+The same five as the Chrome listing, in the same order (regenerate with
+`npm run store-shots`):
+
+1. `01-phishing-stopped.png` (a phishing site stopped before it loads) <- `store-01-phishing-stopped.png`
+2. `02-lookalike-caught.png` (the look-alike bar naming the real address) <- `store-02-lookalike-caught.png`
+3. `03-dangerous-click-held.png` (a click held before it opens) <- `store-03-dangerous-click-held.png`
+4. `04-verdict-and-evidence.png` (the popup's verdict and the facts behind it) <- `store-04-verdict-and-evidence.png`
+5. `05-private-by-design.png` (what leaves the browser, in Settings) <- `store-05-private-by-design.png`

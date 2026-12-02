@@ -112,29 +112,34 @@ and the on-device protection keeps running.
 
 ## Screenshots (1280x800 or 640x400)
 
-Use the gallery in `shots/` (regenerate with
-`npx playwright test e2e/screenshots.spec.ts`):
+Five full-bleed 1280x800 images, each under its own headline, composed from
+real captures of the built extension. One command regenerates all five:
 
-Upload them in the order `scripts/frame-store-shots.mjs` numbers them, so the
-listing order and the filenames agree:
+```bash
+npm run store-shots
+```
 
-1. `01-toolbar-states.png` (the six states) <- `toolbar-states.png`
-2. `02-popup-keyed-malicious.png` (evidenced verdict + composed picture) <- `popup-keyed-malicious.png`
-3. `03-dashboard-this-browser.png` (where this browser goes, keyless) <- `dashboard-this-browser-store.png`
-4. `04-warning.png` (the full-page stop) <- `warning-store.png`
-5. `05-dashboard-endpoint.png` (per-endpoint drill-down, identity health + receipts) <- `dashboard-endpoint-store.png`
+It rebuilds, captures the five raw images in the hermetic suite
+(`e2e/screenshots.spec.ts`, the tests tagged `@store`), and frames them with
+`scripts/frame-store-shots.mjs` into `store/cws-screenshots/`. Upload them in
+this order, which is also the file-name order; the same five go to both
+stores:
 
-The three `-store` captures are the page-scale surfaces taken at the store's
-own 1280x800 aspect. Their tall full-page twins (`dashboard-this-browser.png`
-and friends) are gallery figures: framing one of those for the store shrinks it
-to a 531px-wide strip with black either side and nothing legible in it, which
-is what shipped before 2.4.0. `scripts/frame-store-shots.mjs` composes exactly
-the five named above; run it rather than framing by hand.
+1. `01-phishing-stopped.png` (a phishing site stopped before it loads) <- `store-01-phishing-stopped.png`
+2. `02-lookalike-caught.png` (the look-alike bar naming the real address) <- `store-02-lookalike-caught.png`
+3. `03-dangerous-click-held.png` (a click held before it opens) <- `store-03-dangerous-click-held.png`
+4. `04-verdict-and-evidence.png` (the popup's verdict and the facts behind it) <- `store-04-verdict-and-evidence.png`
+5. `05-private-by-design.png` (what leaves the browser, in Settings) <- `store-05-private-by-design.png`
+
+The raw captures are committed in `shots/`, so the framing step runs without
+the extension. Each is taken at the size of its slot, so nothing is scaled; the
+popup in image 4 is captured at device scale 2. Where a toolbar is drawn, the
+tile is the shipped `icons/<state>-32.png` in the state Guard set during the
+capture.
 
 The gallery also captures `preempt-interstitial.png` (a click held before it
 lands) and `popup-today.png` (the session block ledger plus what Guard handled
-quietly today). The listing submits the five above; those two carry the
-pre-emptive story on the docs page instead.
+quietly today); those two serve the docs page.
 
 ## Privacy practices tab (the exact answers)
 
