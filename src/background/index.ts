@@ -15,6 +15,8 @@
 // browsing is never blocked.
 
 import { ext } from "../shared/api";
+import { IS_FIREFOX } from "../shared/engine";
+import { pqLiveGranted, shieldActive } from "../shared/shield-state";
 import { CHECK_LIMIT_MS, NAV_DEBOUNCE_MS } from "../shared/config";
 import { atLeast, decide } from "../shared/escalation";
 import { extractHostname } from "../shared/hostname";
@@ -81,6 +83,8 @@ import {
 } from "./monitor";
 import { armEgressRouting, egressDisable, egressEnable, egressStatus, enrollBrowser, forgetIdentity, forgetReserveFailure, ReservationExhausted, resumeEgress } from "./egress";
 import { readDevicePolicy, revokeEndpoint, writeDevicePolicy } from "./govern";
+import { forgetPqTab, installPqLive, pqLiveFor } from "./pq-live";
+import { pqCheckFor } from "./pq-check";
 import { scanTabLinks } from "./link-scan";
 import { scanTabIocs } from "./page-scan";
 import { rdapIpUrl, verifyIdentity } from "./rdap";
@@ -495,6 +499,7 @@ ext.tabs.onRemoved.addListener((tabId) => {
   consentArmedUrl.delete(tabId);
   consentCountedUrl.delete(tabId);
   forgetTab(tabId);
+  forgetPqTab(tabId);
   void forgetHeld(tabId);
   const t = debounce.get(tabId);
   if (t) {
@@ -622,6 +627,12 @@ ext.runtime.onConnect.addListener((port) => {
 // one, silent on the other, same await to blame. resumeEgress re-arms too,
 // but it reads storage first, and by then it is late on both.
 armEgressRouting();
+
+// The Firefox live post-quantum read has the same first-turn rule: an event
+// page wakes only for listeners registered before the first await. The API
+// exists only once its permission is granted, so it is armed again when one is.
+installPqLive();
+ext.permissions.onAdded?.addListener(() => installPqLive());
 
 void resumeDeviceFlow();
 void resumeEgress();
@@ -1179,6 +1190,26 @@ async function handle(msg: BgRequest, sender?: chrome.runtime.MessageSender): Pr
         await armConsent(msg.tabId);
       }
       return { ok: true };
+    }
+    // The post-quantum row. Asked when the panel opens, never on navigation.
+    // It carries a tab id and never a hostname: the worker reads the address.
+    case "getPostQuantum": {
+      // The address is read the way checkTab reads it: the commit the worker
+      // saw, else the tab's top frame (webNavigation needs no tabs permission).
+      let url = lastUrl.get(msg.tabId);
+      if (url === undefined) {
+        url = (await ext.webNavigation.getFrame({ tabId: msg.tabId, frameId: 0 }).catch(() => null))?.url;
+      }
+      const host = url?.startsWith("https:") ? extractHostname(url) : null;
+      if (!host) return { ok: true, pq: null };
+      const settings = await getSettings();
+      if (!settings.postQuantum) return { ok: true, pq: null };
+      const liveAvailable =
+        IS_FIREFOX && shieldActive(settings, await shieldGranted()) && (await pqLiveGranted());
+      const live = IS_FIREFOX ? await pqLiveFor(msg.tabId, host) : null;
+      if (live) return { ok: true, pq: { live, check: null, liveAvailable } };
+      const check = settings.cloudCheck ? await pqCheckFor(host, msg.tabId) : "off";
+      return { ok: true, pq: { live: null, check, liveAvailable } };
     }
     // The join path behind one hostname. Built on the reader's ask, never
     // on navigation: the public tier allows a hundred graph calls an hour

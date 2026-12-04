@@ -94,6 +94,8 @@ export interface Settings {
   // and honest about itself; one switch turns it off and Guard falls back
   // to on-device checks alone.
   cloudCheck: boolean;
+  // The "Post-quantum" row in the popup's This site panel. One switch hides it.
+  postQuantum: boolean;
   // The theme choice for every Guard page: follow the system, or stay on
   // light or dark. Kept in local storage like the rest, never synced.
   theme: ThemeChoice;
@@ -108,6 +110,7 @@ export const DEFAULT_SETTINGS: Settings = {
   allowlist: [],
   cookieDecline: true,
   cloudCheck: true,
+  postQuantum: true,
   theme: "auto",
 };
 
@@ -503,4 +506,54 @@ export interface GraphQuota {
   /** The join depth this tier allows. The whole reason the chain is built
    *  in two rounds rather than one query. */
   maxDepth: number | null;
+}
+
+// ------------------------------------------------------------ post-quantum
+
+/** How one key-exchange group classifies: a hybrid of a classical and a
+ *  post-quantum exchange, a post-quantum one alone, a classical one, or a
+ *  name Guard does not recognise (shown with its raw name, never guessed). */
+export type PqGrade = "pq-hybrid" | "pq" | "classical" | "unrecognised";
+
+/** What the browser itself reported about one main-frame connection
+ *  (Firefox, Active Shield). Read in the browser and never sent anywhere. */
+export interface PqLive {
+  host: string;
+  /** The group name exactly as the browser reported it. */
+  group: string;
+  grade: PqGrade;
+  /** The group under its IANA name when known, else the raw name. */
+  iana: string;
+  tlsVersion: string | null;
+  /** Leaf certificate key: "RSA", "ECDSA P-256", "Ed25519", ... */
+  keyType: string | null;
+  keyBits: number | null;
+  sigAlg: string | null;
+  at: number;
+}
+
+/** A facet of Whisper's stored check. "none" is "not in our data". */
+export type PqFacetGrade = "pq-safe" | "hybrid" | "classical" | "unknown" | "none";
+export type PqFacetName = "certificate" | "dnssec" | "tlsKex" | "sshKex";
+
+export interface PqReadiness {
+  host: string;
+  facets: Record<PqFacetName, PqFacetGrade>;
+  keyType: string | null;
+  keyBits: number | null;
+  sigAlg: string | null;
+  validationLevel: string | null;
+  pqGrade: string | null;
+  /** When this answer was read (ms since the epoch). */
+  at: number;
+}
+
+/** What the worker answers the popup's getPostQuantum ask. */
+export interface PqAnswer {
+  live: PqLive | null;
+  /** The stored check; "off" when the live graph check is off, "signin" when
+   *  the graph wants a key, null when it could not be read. */
+  check: PqReadiness | "off" | "signin" | null;
+  /** Firefox only: the live read is armed (Active Shield on, both permissions held). */
+  liveAvailable: boolean;
 }

@@ -66,6 +66,15 @@ Upload `dist/whisper-guard-firefox-<version>.zip` (built by
   `proxyAuthorizationHeader`.
 - `<all_urls>`: optional, runtime-requested. The default install has no broad
   host access.
+- `webRequest` and `webRequestBlocking`: optional, requested only together with
+  the Active Shield grant, and Firefox shows no prompt for them. A single
+  blocking `webRequest.onHeadersReceived` listener, filtered to `https` main
+  frames, calls `webRequest.getSecurityInfo` to read the page's own connection
+  (key-exchange group, TLS version, leaf certificate key type and signature
+  algorithm) for the panel's Post-quantum row. It returns at once, never
+  changes or cancels a request or a header, and nothing it reads is
+  transmitted. Blocking is needed only because Firefox allows
+  `getSecurityInfo` inside a blocking listener.
 - No remote code, no analytics, no external scripts. All assets are bundled.
 - No declared content script. `content.js` is injected with
   `scripting.executeScript`, only where the browser's permission model allows
@@ -167,7 +176,9 @@ The full text behind the paste-ready notes above.
   the user's own fleet roster, enrollment and egress, always keyed and never
   carrying a browsing hostname), `console.whisper.security` (RFC 8628
   device-flow sign-in only, two unauthenticated endpoints, no browsing data;
-  it is a sign-in origin and never a destination), `get.whisper.online` (signed
+  it is a sign-in origin; its only other use is the post-quantum "Full report"
+  link, which opens its home page when clicked, with no hostname or browsing
+  data in the address), `get.whisper.online` (signed
   brand-corpus updates, no browsing data), `rdap.whisper.online` (public
   identity verification of the user's own endpoints, IP literals only, no
   browsing hostname), and `nic.whisper.online` (the public network statistics

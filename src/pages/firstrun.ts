@@ -19,7 +19,7 @@ import { send, type CheckHostResult } from "../shared/messages";
 import type { GraphScale, Settings } from "../shared/types";
 import { compact, countUp } from "../shared/spark";
 import { ext } from "../shared/api";
-import { newestRead, shieldActive, shieldGranted } from "../shared/shield-state";
+import { newestRead, shieldActive, shieldGranted, shieldRequest } from "../shared/shield-state";
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 
@@ -247,7 +247,7 @@ $("btn-shield").addEventListener("click", () => {
   // gesture and (Firefox) refuses it.
   let asked: Promise<boolean>;
   try {
-    asked = ext.permissions.request({ origins: ["<all_urls>"] });
+    asked = ext.permissions.request(shieldRequest());
   } catch (e) {
     asked = Promise.reject(e);
   }

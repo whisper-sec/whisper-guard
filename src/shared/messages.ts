@@ -18,6 +18,7 @@ import type {
   FleetEndpoint,
   IdentityVerification,
   LinkScanResult,
+  PqAnswer,
   ChainRungKind,
   GraphQuota,
   GraphScale,
@@ -119,6 +120,9 @@ export type BgRequest =
   // public tier's hourly budget is a real number and browsing must not
   // spend it (see CHAIN_TTL_MS in shared/config.ts).
   | { kind: "getChain"; host: string }
+  // The popup's post-quantum row. A tab id only: the worker reads the address,
+  // and answers null for a page that is not https. Sent when the panel opens.
+  | { kind: "getPostQuantum"; tabId: number }
   // What is behind ONE rung, fetched only when a reader expands it. Lazy on
   // purpose: a reader who never expands one must never spend a graph call
   // on it, and the public tier's hourly budget is a real number.
@@ -213,6 +217,7 @@ export type BgResponse =
   | { ok: true; preempt: PreemptDecision }
   | { ok: true; ask: SigninAsk | null }
   | { ok: true; chain: SiteChain }
+  | { ok: true; pq: PqAnswer | null }
   | { ok: true; detail: RungDetail }
   // null is a first-class answer: the endpoint could not be read, and the
   // surface says so instead of showing a remembered or invented figure.

@@ -60,7 +60,9 @@
     "https://rdap.whisper.online/*"
   ],
   "optional_permissions": [
-    "proxy"
+    "proxy",
+    "webRequest",
+    "webRequestBlocking"
   ],
   "optional_host_permissions": [
     "<all_urls>"

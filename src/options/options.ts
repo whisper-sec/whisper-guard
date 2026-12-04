@@ -10,7 +10,7 @@ import { send } from "../shared/messages";
 import { CONSOLE_URL } from "../shared/config";
 import type { FleetEndpoint, Settings } from "../shared/types";
 import { ext } from "../shared/api";
-import { newestRead, shieldActive, shieldGranted } from "../shared/shield-state";
+import { newestRead, shieldActive, shieldGranted, shieldRequest } from "../shared/shield-state";
 import { mountProtectControl, type ProtectControl } from "../shared/protect-control";
 import { chooseTheme } from "../shared/theme-press";
 import { normalizeTheme, THEME_CHOICES } from "../shared/theme-choice";
@@ -45,6 +45,7 @@ function drawShieldOff(): void {
 /** Every switch the settings read draws, and the trusted sites list. */
 const SETTING_INPUTS = [
   "opt-cloudcheck",
+  "opt-postquantum",
   "opt-nearmiss",
   "opt-shield",
   "opt-banner",
@@ -70,6 +71,7 @@ function drawSettingsDown(down: boolean): void {
     $("hold-note").hidden = true;
   } else {
     check("opt-cloudcheck").disabled = false;
+    check("opt-postquantum").disabled = false;
     check("opt-nearmiss").disabled = false;
     check("opt-shield").disabled = requesting;
     check("opt-cookiedecline").disabled = false;
@@ -113,6 +115,7 @@ async function renderShieldDeps(settings: Settings | null, isLatest: () => boole
   check("opt-nearmiss").checked = settings.nearMiss;
   check("opt-corpusupdate").checked = settings.corpusAutoUpdate;
   check("opt-cloudcheck").checked = settings.cloudCheck;
+  check("opt-postquantum").checked = settings.postQuantum;
   $("hold-state").textContent = settings.cloudCheck ? "On" : "Limited";
   $("hold-note").hidden = settings.cloudCheck;
   // The cookie decline toggle stays usable and keeps the stored preference;
@@ -214,7 +217,7 @@ function wire(): void {
       box.disabled = true;
       let granted = false;
       try {
-        granted = (await chrome.permissions.request({ origins: ["<all_urls>"] })) === true;
+        granted = (await chrome.permissions.request(shieldRequest())) === true;
       } catch {
         // A request that rejects is a decline.
       }
@@ -242,6 +245,7 @@ function wire(): void {
     ["opt-nearmiss", "nearMiss"],
     ["opt-corpusupdate", "corpusAutoUpdate"],
     ["opt-cloudcheck", "cloudCheck"],
+    ["opt-postquantum", "postQuantum"],
   ] as const) {
     check(id).addEventListener("change", async (ev) => {
       await send({ kind: "setSettings", patch: { [key]: (ev.target as HTMLInputElement).checked } });

@@ -331,6 +331,7 @@ export class E2ENetwork {
   private enrichRows = new Map<string, EnrichRow>();
   private variantRows = new Map<string, Record<string, unknown>[]>();
   private historyRows = new Map<string, Record<string, unknown>[]>();
+  private pqRows = new Map<string, Record<string, unknown>[]>();
   private cohostRows = new Map<string, Record<string, unknown>>();
   private policyFactRows = new Map<string, PolicyFactRow>();
   private presence = new Map<string, PresenceRow>();
@@ -488,6 +489,10 @@ export class E2ENetwork {
   }
   setHistory(host: string, rows: Record<string, unknown>[]): void {
     this.historyRows.set(host.toLowerCase(), rows);
+  }
+  /** Seed whisper.pq.readiness for a host (the stored post-quantum check). */
+  setPqReadiness(host: string, rows: Record<string, unknown>[]): void {
+    this.pqRows.set(host.toLowerCase(), rows);
   }
   setCohost(host: string, row: Record<string, unknown>): void {
     this.cohostRows.set(host.toLowerCase(), row);
@@ -870,6 +875,9 @@ export class E2ENetwork {
     } else if (q.includes("whisper.variants")) {
       const h = String(params["h"] ?? "").toLowerCase();
       rows.push(...(this.variantRows.get(h) ?? []));
+    } else if (q.includes("whisper.pq.readiness")) {
+      const h = String(params["h"] ?? "").toLowerCase();
+      rows.push(...(this.pqRows.get(h) ?? []));
     } else if (q.includes("whisper.history")) {
       const h = String(params["h"] ?? "").toLowerCase();
       rows.push(...(this.historyRows.get(h) ?? []));

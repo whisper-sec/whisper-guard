@@ -578,3 +578,41 @@ test("should never record a declined cookie prompt for a private-window tab, and
     await closePrivate(p.windowId);
   }
 });
+
+test("should keep no post-quantum result in storage for a private-window panel open", async () => {
+  const priv = "private-pq-guard-e2e.com";
+  const norm = "normal-pq-guard-e2e.com";
+  net.setVerdict(priv, CLEAN);
+  net.setVerdict(norm, CLEAN);
+  net.setPqReadiness(priv, [{ certificate: "classical" }]);
+  net.setPqReadiness(norm, [{ certificate: "classical" }]);
+  const scan = (): Promise<{ local: string; session: string }> =>
+    own.sw.evaluate(async () => ({
+      local: JSON.stringify(await chrome.storage.local.get(null)),
+      session: JSON.stringify(await chrome.storage.session.get(null)),
+    }));
+
+  const p = await openPrivate(`https://${priv}/`);
+  try {
+    await waitForIcon(own, p.tabId, ["benign", "unknown"]);
+    const answer = (await send({ kind: "getPostQuantum", tabId: p.tabId })) as { pq?: { check?: { host?: string } } };
+    // The panel still gets its answer.
+    expect(answer.pq?.check?.host).toBe(priv);
+
+    // Positive control, after the private open: a normal-window open is mirrored to session storage.
+    const normal = await visit(own, `https://${norm}/`);
+    await waitForIcon(own, normal.tabId, ["benign", "unknown"]);
+    await send({ kind: "getPostQuantum", tabId: normal.tabId });
+    await expect
+      .poll(async () => (await scan()).session.includes(norm), { message: "the normal-window result in session storage", timeout: 10_000 })
+      .toBe(true);
+
+    const s = await scan();
+    expect(s.session).not.toContain(priv);
+    expect(s.local).not.toContain(priv);
+    expect(s.local).not.toContain(norm);
+    await normal.page.close();
+  } finally {
+    await closePrivate(p.windowId);
+  }
+});

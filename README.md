@@ -236,6 +236,16 @@ history.
   layer is arranged so the browser's own permission model decides where it
   runs, so it reaches every page under this grant and, without it, the tab you
   invoked Guard on.
+- **On Firefox it also turns on the post-quantum live read.** With Active
+  Shield on, the panel's Post-quantum row shows how the page you are on was
+  actually connected: the key-exchange group (for example `X25519MLKEM768`),
+  the TLS version, and the page certificate's key type, key size and signature
+  algorithm. The same request asks for two more optional permissions,
+  `webRequest` and `webRequestBlocking`; Firefox shows no prompt for them. They
+  are used only to read the security details of the page's own connection, and
+  nothing read there is sent anywhere. Elsewhere (Chrome, Edge, and Firefox
+  without Active Shield) the row shows Whisper's stored check of the site,
+  labelled with when it was read. One switch in settings hides the row.
 - **What counts as a credential field, and why it is not just a password box.**
   A password input is the field a 2009 phishing page used. A wallet-drain page
   asks for a twelve-word recovery phrase in a plain text box; a card skimmer
@@ -286,6 +296,13 @@ public identity verification all work with no key.
   you are signed in. Extraction happens at parse time; path, query, fragment,
   page content, and form data are discarded before any network code runs. Your
   on-device navigation list and session allow-list never leave the device.
+- **The Post-quantum row (panel).** On Firefox with Active Shield, the TLS
+  details of the page are read in the browser and never sent. Where Guard
+  cannot read the connection, opening the panel asks Whisper's graph for its
+  stored post-quantum check of the site: the same hostname, to the same
+  `graph.whisper.online` endpoint, and only when you open the panel, never as
+  you browse. The answer is kept for a day, in memory and in session storage
+  for a normal window, and in memory only for a private window.
 - **One exception, on an explicit click (2.6.0):** the on-demand page scan reads
   the current page's visible text and sends only the hostnames among the
   indicators it finds there. IP addresses, file hashes and CVE ids are shown as
@@ -308,8 +325,11 @@ public identity verification all work with no key.
   control call is always keyed and carries no browsing datum.
 - `console.whisper.security` is contacted only during sign-in, for the two
   unauthenticated RFC 8628 device-flow endpoints and nothing else (no browsing
-  data). It is a sign-in origin, never a destination: the one place Guard ever
-  sends you is `edr.whisper.security`, the console itself.
+  data). It is a sign-in origin, not a destination, with one exception: the
+  post-quantum row in the panel has a "Full report" link that opens the home
+  page of that host in a new tab when you click it, with no hostname or other
+  browsing data in the address. Otherwise the place Guard sends you is
+  `edr.whisper.security`, the console itself.
   `get.whisper.online` is contacted only for signed brand-corpus updates (no
   browsing data). `rdap.whisper.online` is contacted only to verify the
   identity of your own endpoints, and only receives IP literals of those
@@ -474,7 +494,10 @@ declared but inert: Chrome does not allow it to be optional, and Guard never
 touches the browser's proxy setting until you turn routing on (in Firefox it is
 genuinely optional and requested on that click). Firefox also declares `dns`.
 It cannot be optional there, and Firefox grants it without a prompt. Guard uses
-it only while routing is on, to look up `*.ts.net` names. There is no
+it only while routing is on, to look up `*.ts.net` names. Firefox also lists
+`webRequest` and `webRequestBlocking` as optional permissions, requested only
+together with Active Shield and granted without a prompt; they are used only to
+read the security details of a page's own connection for the Post-quantum row. There is no
 `<all_urls>` grant and no standing content script; broad host access exists
 only as the optional, revocable Active Shield permission, requested at runtime.
 

@@ -117,13 +117,22 @@ test("the sign-in origin is fetched from and never navigated to", async () => {
   // No SURFACE carries the sign-in origin at all: every surface is where a
   // reader is sent somewhere, and none of them may be sent there. This is
   // the assertion the old code would have failed.
+  // ONE deliberate exception: the popup's post-quantum row links to the home
+  // page of that host through PQ_CONSOLE_URL. The popup may carry the origin
+  // exactly once, and only as that constant, so any other link to the host
+  // (a second occurrence) still fails.
+  const occurrences = (src: string): number => src.split("console.whisper.security").length - 1;
+  expect(occurrences(popup), "popup.js may carry the sign-in origin only as PQ_CONSOLE_URL").toBe(1);
+  expect(popup).toMatch(/PQ_CONSOLE_URL\s*=\s*"https:\/\/console\.whisper\.security"/);
   for (const [name, src] of [
-    ["popup.js", popup],
     ["options.js", options],
     ["dashboard.js", dashboard],
   ] as const) {
     expect(src, `${name} must not carry the sign-in origin`).not.toContain("console.whisper.security");
   }
+  // Check of the counting helper itself (not of the shipped bundle): a surface with a second
+  // occurrence is over the allowance, so the helper can tell one from two.
+  expect(occurrences(`${popup}\nopen("https://console.whisper.security/x")`)).toBeGreaterThan(1);
 
   // CONTROL: "not present" is trivially true of a string nothing uses. The
   // surfaces that offer a console link DO carry the console, so the
