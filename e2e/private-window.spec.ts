@@ -604,8 +604,8 @@ test("should keep no post-quantum result in storage for a private-window panel o
     await waitForIcon(own, normal.tabId, ["benign", "unknown"]);
     await send({ kind: "getPostQuantum", tabId: normal.tabId });
     await expect
-      .poll(async () => (await scan()).session.includes(norm), { message: "the normal-window result in session storage", timeout: 10_000 })
-      .toBe(true);
+      .poll(async () => (await scan()).session, { message: "the normal-window result in session storage", timeout: 10_000 })
+      .toContain(norm);
 
     const s = await scan();
     expect(s.session).not.toContain(priv);
