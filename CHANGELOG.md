@@ -2,6 +2,21 @@
 
 What changed for people who use Whisper Guard, newest release first.
 
+## Unreleased
+
+Firefox gains two optional permissions, `webRequest` and `webRequestBlocking`, requested only together with Active Shield. Updating asks for nothing.
+
+### New
+
+- The panel has a Post-quantum row for each https site.
+  - On Firefox with Active Shield it reads the real connection in the browser: the key-exchange group (for example X25519MLKEM768), the TLS version, and the certificate's key type, key size and signature algorithm. Nothing read is sent.
+  - On Chrome, Edge, and Firefox without Active Shield it shows Whisper's check of the site, labelled with when it was read. A part with no data reads "not in our data". The check is read only when you open the panel and is kept for a day.
+  - One switch in settings hides the row. A private window keeps nothing.
+
+### Improved
+
+- The Firefox lint check now fails on warnings as well as errors.
+
 ## 2.8.0
 
 No new permissions, no new endpoints, and no new data collected.

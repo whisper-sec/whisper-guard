@@ -14,3 +14,6 @@ amo-metadata.json
 *.pem
 *.key
 shots-review/
+
+# macOS
+.DS_Store

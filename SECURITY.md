@@ -31,7 +31,9 @@ unless you prefer to stay anonymous.
 This policy covers the Whisper Guard extension in this repository. The
 extension's only network endpoints are the public Whisper graph
 (`graph.whisper.online`), the sign-in origin (`console.whisper.security`,
-the two unauthenticated device-flow endpoints only), the brand-corpus host
+the two unauthenticated device-flow endpoints only, plus the post-quantum
+row's "Full report" link, which opens the home page of that host in a new tab
+on click with no hostname or other browsing data in the address), the brand-corpus host
 (`get.whisper.online`), the public endpoint-identity lookup
 (`rdap.whisper.online`), and the public stats endpoint
 (`nic.whisper.online`, which is where the graph figures on our surfaces are

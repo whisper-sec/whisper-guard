@@ -3,6 +3,7 @@
 //
 // Firefox cross-engine check, two gates:
 //   1. web-ext lint     the AMO validator against dist/firefox: zero errors
+//                       and zero warnings (--warnings-as-errors)
 //   2. web-ext run      load the built extension into a real headless
 //                       Firefox as a temporary add-on and require a clean
 //                       install (the same mechanism AMO reviewers use)
@@ -46,7 +47,8 @@ function findFirefox() {
 
 // ------------------------------------------------------------ gate 1: lint
 console.log("gate 1: web-ext lint (AMO validation) ...");
-execFileSync(WEB_EXT, ["lint", "--source-dir", DIST, "--no-config-discovery"], {
+// Warnings fail the gate too: the AMO package must lint at 0 errors and 0 warnings.
+execFileSync(WEB_EXT, ["lint", "--source-dir", DIST, "--no-config-discovery", "--warnings-as-errors"], {
   stdio: "inherit",
 });
 

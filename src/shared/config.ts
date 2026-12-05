@@ -15,10 +15,13 @@
 //                             signed-in reader's endpoints and agents live).
 //                             The ONE place this extension ever SENDS a
 //                             reader. Nothing is fetched from it
-//   console.whisper.security  the sign-in origin, and nothing else. Two
-//                             unauthenticated device-flow endpoints are
-//                             fetched from it; no browsing data is sent and
-//                             no reader is ever navigated there by us
+//   console.whisper.security  the sign-in origin. Two unauthenticated
+//                             device-flow endpoints are fetched from it; no
+//                             browsing data is sent. It is not a destination,
+//                             with ONE deliberate exception: the popup's
+//                             post-quantum row opens its home page (see
+//                             PQ_CONSOLE_URL), on the reader's click, with no
+//                             hostname or other browsing data in the address
 //   get.whisper.online        detector corpus updates only (no browsing data)
 //   nic.whisper.online        the public network statistics document: the live
 //                             size of the graph and the resolvers' own pulse. A
@@ -77,7 +80,8 @@ export const CONSOLE_URL = "https://edr.whisper.security";
 /**
  * The sign-in ORIGIN: where the RFC 8628 device-authorization endpoints
  * actually live, and the only thing this constant is for. It is auth
- * machinery, never a destination: nothing in the extension navigates here.
+ * machinery: this constant is never navigated to. The one link to that
+ * origin is the post-quantum "Full report" link, which uses PQ_CONSOLE_URL.
  *
  * They are not on CONSOLE_URL and cannot be moved there by us: CONSOLE_URL
  * gates its whole /api surface behind a session, which a browserless device
@@ -375,3 +379,18 @@ export const TOR_RELAY_QUERY = "CALL whisper.lookupTorRelay($h)";
 // registrar with no abuse contact" is the signal that separates a phishing
 // domain from a merely obscure one; "unknown domain" is not.
 export const HISTORY_QUERY_ONE = "CALL whisper.history($h)";
+
+// ------------------------------------------------------------ post-quantum
+
+// Whisper's stored post-quantum check of a site, read when the popup's panel
+// opens (never on navigation) and kept for a day per site. The answer is
+// parsed in shared/pq.ts, which holds the one table of column names.
+export const PQ_READINESS_QUERY = "CALL whisper.pq.readiness($h)";
+export const PQ_TTL_MS = 24 * 3600_000;
+// Where "not in our data" and "Full report" lead: the developer console, which
+// will hold the readiness page. Until that page exists both go to its home
+// page through this one constant. It is not CONSOLE_URL (the endpoint-security
+// console), which keeps its own uses. This is the one allowed destination on
+// the sign-in host: e2e/console-links.spec.ts permits exactly this constant
+// and fails on any other occurrence of that host in a surface.
+export const PQ_CONSOLE_URL = "https://console.whisper.security";

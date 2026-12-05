@@ -45,6 +45,14 @@
 
           <div class="set-row">
             <div class="set-text">
+              <label class="set-name" for="opt-postquantum">Post-quantum row in the panel</label>
+              <span class="set-line" id="d-postquantum">Shows how a site’s connection holds up against future quantum computers. Read in this browser with Active Shield on Firefox; otherwise from Whisper’s stored check, only when you open the panel.</span>
+            </div>
+            <input type="checkbox" role="switch" class="w-switch" id="opt-postquantum" disabled aria-describedby="d-postquantum">
+          </div>
+
+          <div class="set-row">
+            <div class="set-text">
               <span class="set-name" id="n-lookalike">Look-alike detection</span>
               <span class="set-line" id="lookalike-line">Catches homoglyphs, TLD swaps and combosquats of the bundled brand list, on this device.</span>
             </div>
@@ -178,7 +186,7 @@
           <dl class="leaves">
             <div><dt>Site names, for the live check</dt><dd class="host">graph.whisper.online</dd></div>
             <div><dt>Signed in: your account’s devices and routing, with your key, never a site name</dt><dd class="host">graph.whisper.online</dd></div>
-            <div><dt>Sign-in only</dt><dd class="host">console.whisper.security</dd></div>
+            <div><dt>Sign-in, and the home page when you click “Full report”; no site name or browsing data</dt><dd class="host">console.whisper.security</dd></div>
             <div><dt>Signed brand-list updates</dt><dd class="host">get.whisper.online</dd></div>
             <div><dt>Your own devices’ addresses, to verify them</dt><dd class="host">rdap.whisper.online</dd></div>
             <div><dt>Public network statistics, a plain download</dt><dd class="host">nic.whisper.online</dd></div>

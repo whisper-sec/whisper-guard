@@ -88,9 +88,16 @@ function tabExists(id: number): Promise<boolean> {
   return ext.sw.evaluate((i: number) => chrome.tabs.get(i).then(() => true, () => false), id);
 }
 
-/** The one console tab Guard opened, once it exists. */
+/** The one console tab Guard opened, once it exists and its address has committed.
+ *  A just-created tab can match the origin query while its `url` still reads "",
+ *  so wait for the address too, not only the count. */
 async function theConsoleTab(): Promise<ConsoleTab> {
-  await expect.poll(async () => (await consoleTabs()).length, { message: "Guard opened one console tab" }).toBe(1);
+  await expect
+    .poll(async () => {
+      const tabs = await consoleTabs();
+      return tabs.length === 1 && tabs[0]!.url !== "";
+    }, { message: "Guard opened one console tab, with its address" })
+    .toBe(true);
   return (await consoleTabs())[0]!;
 }
 

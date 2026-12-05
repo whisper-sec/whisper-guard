@@ -344,7 +344,7 @@ test("the rows of what leaves this browser name the hosts the README's privacy m
   expect(rows.map((r) => r.what)).toEqual([
     "Site names, for the live check",
     "Signed in: your account’s devices and routing, with your key, never a site name",
-    "Sign-in only",
+    "Sign-in, and the home page when you click “Full report”; no site name or browsing data",
     "Signed brand-list updates",
     "Your own devices’ addresses, to verify them",
     "Public network statistics, a plain download",

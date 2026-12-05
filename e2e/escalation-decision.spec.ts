@@ -186,5 +186,6 @@ test("permission sets are pinned (Firefox gains `dns` deliberately, for the ts.n
     expect(JSON.stringify(m)).not.toContain("notifications");
   }
   expect(chromium.optional_permissions).toEqual(["webRequest", "webRequestAuthProvider", "privacy"]);
-  expect(firefox.optional_permissions).toEqual(["proxy"]);
+  // proxy for routing; the other two are the live post-quantum read, asked for only with Active Shield.
+  expect(firefox.optional_permissions).toEqual(["proxy", "webRequest", "webRequestBlocking"]);
 });

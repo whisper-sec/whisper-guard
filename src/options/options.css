@@ -168,7 +168,7 @@ input[type="password"] { width: auto; flex: 1; }
 .leaves > div { display: flex; justify-content: space-between; gap: 16px; font-size: 13px; }
 .leaves dt { min-width: 0; }
 .leaves dd { margin: 0; text-align: right; }
-.leaves .host { font: 12px/1.5 var(--w-mono); color: var(--w-accent); overflow-wrap: anywhere; }
+.leaves .host { font: 12px/1.5 var(--w-mono); color: var(--w-accent); white-space: nowrap; flex: none; }
 .leaves .never dt { color: var(--w-muted); }
 .leaves .never-word { font-size: 12px; font-weight: 700; color: var(--w-ok); }
 

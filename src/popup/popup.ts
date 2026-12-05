@@ -52,7 +52,11 @@ import {
   type WinsToday,
 } from "../shared/types";
 import type { PageScanResult } from "../background/page-scan";
-import { CHECK_LIMIT_MS, CONSOLE_URL, EVIDENCE_LIMIT_MS, GRAPH_HOST } from "../shared/config";
+import { CHECK_LIMIT_MS, CONSOLE_URL, EVIDENCE_LIMIT_MS, GRAPH_HOST, PQ_CONSOLE_URL } from "../shared/config";
+import { IS_FIREFOX } from "../shared/engine";
+import { PQ_LIVE_PERMISSIONS, shieldActive, shieldGranted } from "../shared/shield-state";
+import { pqRowView } from "../shared/pq";
+import type { PqAnswer } from "../shared/types";
 import { renderChain, renderChainPending } from "../shared/chain-view";
 import { cookieDeclinedKey } from "../shared/tab-flags";
 import { initFade } from "./fade";
@@ -1702,6 +1706,127 @@ function evidenceIn(ev: Evidence): Promise<void> {
   return Promise.race([ev.ready, new Promise<void>((r) => setTimeout(r, left))]);
 }
 
+// ------------------------------------------------------- post-quantum row
+
+/** The one ask for the panel's post-quantum row, per name. It is its own read:
+ *  the verdict is never held back for it. */
+let pqRead: { host: string; answer: Promise<PqAnswer | null> } | null = null;
+
+function startPq(host: string): Promise<PqAnswer | null> {
+  if (pqRead && pqRead.host === host) return pqRead.answer;
+  const answer = send<{ ok: true; pq: PqAnswer | null }>({ kind: "getPostQuantum", tabId }).then(
+    (res) => (res.ok ? res.pq : null),
+    () => null,
+  );
+  pqRead = { host, answer };
+  return answer;
+}
+
+function openPqConsole(): void {
+  chrome.tabs.create({ url: PQ_CONSOLE_URL });
+}
+
+let pqWired = false;
+/** Numbers each draw of the row, and each clear of the site part. */
+let pqSeq = 0;
+/** The name the visible row was drawn for, null when none is shown. */
+let pqShownHost: string | null = null;
+
+/** The page cannot be checked: the earlier site's row goes, and any read in flight is retired. */
+function hidePq(): void {
+  $("pq-card").hidden = true;
+  pqShownHost = null;
+  pqSeq++;
+}
+
+/** Draw the row for the name drawn now, once the worker has answered. Hidden
+ *  for a page that is not https, and when the setting is off. */
+async function drawPq(host: string): Promise<void> {
+  const card = $("pq-card");
+  // Each draw takes a number; only the newest may touch the card, so a slow
+  // older read (or one that outlived clearSiteDraw) never puts an old answer back.
+  const seq = ++pqSeq;
+  // What is drawn stays until the new view is ready, unless it is for another name.
+  if (pqShownHost !== host) {
+    card.hidden = true;
+    pqShownHost = null;
+  }
+  if (settings && settings.postQuantum === false) {
+    card.hidden = true;
+    pqShownHost = null;
+    return;
+  }
+  const answer = await startPq(host);
+  // The panel has moved on to another name (or was redrawn): this answer is not for it.
+  if (seq !== pqSeq || drawnState?.hostname !== host) return;
+  if (!answer) {
+    card.hidden = true;
+    pqShownHost = null;
+    return;
+  }
+  const granted = settings ? await shieldGranted() : false;
+  if (seq !== pqSeq || drawnState?.hostname !== host) return;
+  const view = pqRowView({
+    answer,
+    firefox: IS_FIREFOX,
+    shieldOn: settings ? shieldActive(settings, granted) : false,
+    now: Date.now(),
+  });
+  const show = (id: string, text: string | null): void => {
+    const el = $(id);
+    el.hidden = text === null;
+    el.textContent = text ?? "";
+  };
+  $("pq-head").textContent = view.head === "Post-quantum" ? "" : view.head;
+  show("pq-main", view.main);
+  $("pq-main").classList.toggle("amber", view.amber);
+  show("pq-detail", view.detail);
+  show("pq-note", view.note);
+  const list = $("pq-facets");
+  list.hidden = view.facets.length === 0;
+  list.replaceChildren(
+    ...view.facets.map((f) => {
+      const li = document.createElement("li");
+      const icon = document.createElement("span");
+      icon.className = "pq-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = f.icon;
+      const label = document.createElement("span");
+      label.className = "pq-label";
+      label.textContent = f.label;
+      const text = document.createElement("span");
+      text.textContent = f.text;
+      li.append(icon, label, text);
+      return li;
+    }),
+  );
+  $("pq-live-btn").hidden = !view.liveButton;
+  $("pq-console").hidden = !view.consoleLink;
+  card.dataset["state"] = view.state;
+  if (!pqWired) {
+    pqWired = true;
+    $("pq-console").addEventListener("click", openPqConsole);
+    $("pq-live-btn").addEventListener("click", () => {
+      // The request is the first call on the click: nothing is awaited ahead of
+      // it, or the browser no longer sees a gesture. Firefox grants these two
+      // with no prompt, and only a Shield-on panel offers the button.
+      let asked: Promise<boolean>;
+      try {
+        asked = Promise.resolve(chrome.permissions.request({ permissions: [...PQ_LIVE_PERMISSIONS] }));
+      } catch {
+        asked = Promise.resolve(false);
+      }
+      void asked.then((ok) => {
+        if (!ok) return;
+        $("pq-live-btn").hidden = true;
+        show("pq-note", "Reload the page to read this connection.");
+      });
+    });
+  }
+  card.hidden = false;
+  pqShownHost = host;
+}
+
 /** What the popup says when the check outlasted its limit, in the worker's own words for a call that did not answer. */
 const LIMIT_ERROR = "could not reach Whisper; showing on-device checks only";
 
@@ -1811,6 +1936,9 @@ function clearSiteDraw(): void {
   $("why-chips").replaceChildren();
   $("why-coverage").hidden = true;
   $("protect-card").hidden = true;
+  // The row is not hidden here (that would blink on every redraw); drawPq
+  // keeps it or hides it by name, and this number retires any draw in flight.
+  pqSeq++;
   $("chain-card").hidden = true;
   $("chain-mount").replaceChildren();
   $("chain-note").hidden = true;
@@ -1843,6 +1971,7 @@ function drawSite(s: TabState, ev: Evidence | null): void {
   if (!s.eligible || !s.hostname) {
     $("ineligible").hidden = false;
     $("host-row").hidden = true;
+    hidePq();
     setPrivacyLine("Privacy: nothing was sent.");
     // The site's message is the only sentence about this page: This page
     // does not repeat it.
@@ -1857,6 +1986,7 @@ function drawSite(s: TabState, ev: Evidence | null): void {
   if (cloudCheck) pointGraphPath(host);
 
   $("host-row").hidden = false;
+  void drawPq(host);
   writeName($("hostname"), host, s.detector ? swapOf(host, s.detector) : null);
   const band: GraphBand | null = s.verdict?.band ?? null;
   // The reads that did not answer (or are not wanted) draw nothing of their own.
@@ -2148,6 +2278,8 @@ async function showSite(first: TabState): Promise<void> {
     }
     const host = s.hostname;
     const ev = startEvidence(host);
+    // The post-quantum read starts beside the evidence, so the row never waits for it.
+    if (settings?.postQuantum !== false) void startPq(host);
     drawChecking(host);
 
     if (isRunning(s)) {
@@ -2237,6 +2369,7 @@ function drawChecking(host: string): void {
 function drawNotChecked(): void {
   $("checking-view").hidden = true;
   $("host-row").hidden = true;
+  hidePq();
   $("not-checked-view").hidden = false;
   ($("btn-check-now") as HTMLButtonElement).disabled = false;
   // Hidden, so the footer takes no space while nothing was sent.
@@ -2254,6 +2387,7 @@ async function checkNow(): Promise<void> {
   button.disabled = true;
   // Reads from an earlier look at this name are not this check's.
   evidence = null;
+  pqRead = null;
   drawChecking(state?.hostname ?? "");
   if (state?.hostname && state.eligible) startEvidence(state.hostname);
   let next: TabState | null = null;

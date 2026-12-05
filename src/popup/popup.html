@@ -209,6 +209,25 @@
       </details>
     </section>
 
+    <!-- Post-quantum: one property of the connection, read in the browser
+         (Firefox, Active Shield) or taken from Whisper's stored check. It is
+         not a verdict and never draws as one. It sits below the facts card so
+         the seven facts keep the first screen. -->
+    <section id="pq-card" class="pp-card pp-pq" aria-labelledby="pq-head" hidden>
+      <div class="pq-head">
+        <span class="w-label">Post-quantum</span>
+        <span id="pq-head" class="pq-title"></span>
+      </div>
+      <p id="pq-main" class="pq-main" hidden></p>
+      <ul id="pq-facets" class="pq-facets" hidden></ul>
+      <p id="pq-detail" class="pq-detail" hidden></p>
+      <p id="pq-note" class="pp-note" hidden></p>
+      <div class="pq-actions">
+        <button id="pq-live-btn" class="pp-link" type="button" hidden>Read this connection</button>
+        <button id="pq-console" class="pp-link" type="button" hidden>Full report in the console</button>
+      </div>
+    </section>
+
     <section id="ineligible" class="w-card muted" hidden>
       Nothing to check on this page (browser page, local address, or file).
     </section>
