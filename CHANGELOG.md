@@ -2,7 +2,7 @@
 
 What changed for people who use Whisper Guard, newest release first.
 
-## Unreleased
+## 2.9.0
 
 Firefox gains two optional permissions, `webRequest` and `webRequestBlocking`, requested only together with Active Shield. Updating asks for nothing.
 
