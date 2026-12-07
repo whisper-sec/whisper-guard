@@ -27,6 +27,8 @@ const BROWSE = ["pq-browse-a-guard-e2e.com", "pq-browse-b-guard-e2e.com", "pq-br
 const HIDDEN = "pq-hidden-guard-e2e.com";
 const BROKEN = "pq-broken-guard-e2e.com";
 const CLEAN = { band: "NONE", coverage: "known-clean", label: "clean" } as const;
+/** One facet of whisper.pq.readiness, in the procedure's contract "1" shape. */
+const facet = (grade: string, reason: string | null = null) => ({ grade, reason });
 
 /** The check requests that reached the graph, for one host or all. */
 function pqAsks(host?: string): number {
@@ -40,10 +42,23 @@ test.beforeAll(async () => {
   await net.start();
   for (const h of [FULL, PARTIAL, HIDDEN, BROKEN, ...BROWSE]) net.setVerdict(h, CLEAN);
   net.setPqReadiness(FULL, [
-    { certificate: "classical", dnssec: "pq-safe", tlsKex: "hybrid", sshKex: "classical", keyType: "ECDSA P-256", keyBits: 256, sigAlg: "ecdsa-with-SHA256" },
+    {
+      certificate: { ...facet("classical"), keyType: "ECDSA P-256", keyBits: 256, sigAlg: "ecdsa-with-SHA256" },
+      dnssec: facet("pq-safe"),
+      tlsKex: facet("hybrid"),
+      sshKex: facet("classical"),
+      contractVersion: "1",
+    },
   ]);
-  net.setPqReadiness(PARTIAL, [{ certificate: "classical", dnssec: "not_in_our_data:no_dnssec", tlsKex: "hybrid" }]);
-  net.setPqReadiness(HIDDEN, [{ certificate: "classical" }]);
+  net.setPqReadiness(PARTIAL, [
+    {
+      certificate: facet("classical"),
+      dnssec: facet("unknown", "not_in_our_data:no_signed_with_in_our_data"),
+      tlsKex: facet("hybrid"),
+      contractVersion: "1",
+    },
+  ]);
+  net.setPqReadiness(HIDDEN, [{ certificate: facet("classical") }]);
   ext = await launchExtension({ proxyPort: net.proxyPort });
 });
 
@@ -105,7 +120,7 @@ test("should read not in our data with the console link for a facet without data
 test("should add no lookup while browsing, and ask once when the panel opens, then reuse it for the day", async () => {
   net.clearLog();
   for (const h of BROWSE) {
-    net.setPqReadiness(h, [{ certificate: "classical" }]);
+    net.setPqReadiness(h, [{ certificate: facet("classical") }]);
     const { page, tabId } = await visit(ext, `https://${h}/`);
     await waitForIcon(ext, tabId, ["benign", "unknown"]);
     await page.close();
