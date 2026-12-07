@@ -584,8 +584,8 @@ test("should keep no post-quantum result in storage for a private-window panel o
   const norm = "normal-pq-guard-e2e.com";
   net.setVerdict(priv, CLEAN);
   net.setVerdict(norm, CLEAN);
-  net.setPqReadiness(priv, [{ certificate: "classical" }]);
-  net.setPqReadiness(norm, [{ certificate: "classical" }]);
+  net.setPqReadiness(priv, [{ certificate: { grade: "classical", reason: null } }]);
+  net.setPqReadiness(norm, [{ certificate: { grade: "classical", reason: null } }]);
   const scan = (): Promise<{ local: string; session: string }> =>
     own.sw.evaluate(async () => ({
       local: JSON.stringify(await chrome.storage.local.get(null)),

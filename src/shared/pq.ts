@@ -59,37 +59,54 @@ export function classifyGroup(raw: string): PqGroup {
 
 // ------------------------------------------------------ stored check parser
 
-/** The graph procedure's column for each facet and each leaf fact. One table:
- *  when the procedure publishes different names, only this changes. */
+/** The procedure's names, as published in its contract version "1": one row
+ *  per host; each facet is an object `{grade, reason, ...}`; the leaf
+ *  certificate's facts sit inside the certificate facet; `overall` is the
+ *  weaker of confidentiality and authentication. One table: when the
+ *  procedure renames something, only this changes. */
 export const PQ_COLUMNS = {
   facets: { certificate: "certificate", dnssec: "dnssec", tlsKex: "tlsKex", sshKex: "sshKex" },
+  /** Inside every facet. */
+  grade: "grade",
+  reason: "reason",
+  /** Inside the certificate facet. */
   keyType: "keyType",
   keyBits: "keyBits",
   sigAlg: "sigAlg",
   validationLevel: "validationLevel",
-  pqGrade: "pqGrade",
+  /** On the row. */
+  pqGrade: "overall",
 } as const;
 
+const NOT_IN_OUR_DATA = /^not[_ ]in[_ ]our[_ ]data/i;
+
+const fields = (v: unknown): Record<string, unknown> =>
+  v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+
 function facetGrade(v: unknown): PqFacetGrade {
-  if (typeof v !== "string") return "none";
-  const s = v.trim().toLowerCase();
-  if (s === "" || s.startsWith("not_in_our_data") || s.startsWith("not in our data")) return "none";
-  const k = s.replace(/[_\s]/g, "-");
+  const facet = fields(v);
+  // The procedure's own word that it holds nothing for this part wins over
+  // any grade beside it.
+  const reason = facet[PQ_COLUMNS.reason];
+  if (typeof reason === "string" && NOT_IN_OUR_DATA.test(reason.trim())) return "none";
+  const g = facet[PQ_COLUMNS.grade];
+  if (typeof g !== "string" || g.trim() === "") return "none";
+  const k = g.trim().toLowerCase().replace(/[_\s]/g, "-");
   if (k === "pq-safe" || k === "pq" || k === "post-quantum" || k === "pq-only") return "pq-safe";
   if (k === "hybrid" || k === "pq-hybrid") return "hybrid";
   if (k === "classical" || k === "vulnerable") return "classical";
-  if (k === "unknown") return "unknown";
-  // A value the parser does not know is stated as unknown, never graded.
+  // "unknown", or a value the parser does not know: stated as unknown, never graded.
   return "unknown";
 }
 
-const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" && !/^not[_ ]in[_ ]our[_ ]data/i.test(v) ? v.trim() : null);
+const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" && !NOT_IN_OUR_DATA.test(v.trim()) ? v.trim() : null);
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
 
 /**
  * Whisper's stored check, from the rows the procedure answered. A missing
- * column, or one that answers not_in_our_data:<token>, is "not in our data";
- * a grade is never invented. No row at all is the same answer for every part.
+ * facet, one that is not an object, or one whose reason is
+ * not_in_our_data:<token>, is "not in our data"; a grade is never invented.
+ * No row at all is the same answer for every part.
  */
 export function parseReadiness(host: string, rows: Record<string, unknown>[], at: number): PqReadiness {
   const row = rows[0] ?? {};
@@ -97,13 +114,14 @@ export function parseReadiness(host: string, rows: Record<string, unknown>[], at
   for (const name of Object.keys(PQ_COLUMNS.facets) as PqFacetName[]) {
     facets[name] = facetGrade(row[PQ_COLUMNS.facets[name]]);
   }
+  const cert = fields(row[PQ_COLUMNS.facets.certificate]);
   return {
     host,
     facets,
-    keyType: str(row[PQ_COLUMNS.keyType]),
-    keyBits: num(row[PQ_COLUMNS.keyBits]),
-    sigAlg: str(row[PQ_COLUMNS.sigAlg]),
-    validationLevel: str(row[PQ_COLUMNS.validationLevel]),
+    keyType: str(cert[PQ_COLUMNS.keyType]),
+    keyBits: num(cert[PQ_COLUMNS.keyBits]),
+    sigAlg: str(cert[PQ_COLUMNS.sigAlg]),
+    validationLevel: str(cert[PQ_COLUMNS.validationLevel]),
     pqGrade: str(row[PQ_COLUMNS.pqGrade]),
     at,
   };

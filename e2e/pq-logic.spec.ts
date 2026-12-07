@@ -132,28 +132,69 @@ const NOW = 1_800_000_000_000;
 test("should parse the four facets and the leaf facts from the procedure's columns", () => {
   const r = parseReadiness("example.com", [
     {
-      [PQ_COLUMNS.facets.certificate]: "classical",
-      [PQ_COLUMNS.facets.dnssec]: "pq-safe",
-      [PQ_COLUMNS.facets.tlsKex]: "hybrid",
-      [PQ_COLUMNS.facets.sshKex]: "not_in_our_data:no_ssh_scan",
-      [PQ_COLUMNS.keyType]: "ECDSA P-256",
-      [PQ_COLUMNS.keyBits]: 256,
-      [PQ_COLUMNS.sigAlg]: "ecdsa-with-SHA256",
-      [PQ_COLUMNS.validationLevel]: "DV",
-      [PQ_COLUMNS.pqGrade]: "C",
+      [PQ_COLUMNS.facets.certificate]: {
+        [PQ_COLUMNS.grade]: "classical",
+        [PQ_COLUMNS.reason]: null,
+        [PQ_COLUMNS.keyType]: "ECDSA P-256",
+        [PQ_COLUMNS.keyBits]: 256,
+        [PQ_COLUMNS.sigAlg]: "ecdsa-with-SHA256",
+        [PQ_COLUMNS.validationLevel]: "DV",
+      },
+      [PQ_COLUMNS.facets.dnssec]: { [PQ_COLUMNS.grade]: "pq-safe", [PQ_COLUMNS.reason]: null },
+      [PQ_COLUMNS.facets.tlsKex]: { [PQ_COLUMNS.grade]: "hybrid", [PQ_COLUMNS.reason]: null },
+      [PQ_COLUMNS.facets.sshKex]: { [PQ_COLUMNS.grade]: "unknown", [PQ_COLUMNS.reason]: "not_in_our_data:ssh_kex_not_collected" },
+      [PQ_COLUMNS.pqGrade]: "classical",
     },
   ], NOW);
   expect(r.facets).toEqual({ certificate: "classical", dnssec: "pq-safe", tlsKex: "hybrid", sshKex: "none" });
-  expect(r).toMatchObject({ keyType: "ECDSA P-256", keyBits: 256, sigAlg: "ecdsa-with-SHA256", validationLevel: "DV", pqGrade: "C", at: NOW });
+  expect(r).toMatchObject({ keyType: "ECDSA P-256", keyBits: 256, sigAlg: "ecdsa-with-SHA256", validationLevel: "DV", pqGrade: "classical", at: NOW });
+});
+
+// The procedure's real answer for www.cloudflare.com, read keyless from
+// graph.whisper.online on 7 Dec 2026 (contract "1"). Only DNSSEC holds data.
+const CLOUDFLARE_LIVE: Record<string, unknown> = {
+  input: "www.cloudflare.com",
+  host: "www.cloudflare.com",
+  hostInGraph: true,
+  overall: "unknown",
+  confidentiality: { grade: "unknown", pqProtected: null },
+  authentication: { grade: "unknown", pqProtected: null },
+  certificate: {
+    grade: "unknown", reason: "not_in_our_data:no_leaf_in_ct_window", source: "ct_issued", matchedBy: null,
+    keyType: null, keyBits: null, sigAlg: null, validationLevel: null, derSha256: null, notBefore: null, notAfter: null,
+    isPrecert: null, issuerDn: null, issuer: null, bestGrade: null, classicalFallback: null, validCertificates: null,
+    certificatesWithAlgorithms: null, variants: [], variantsPartial: null, truncated: null,
+    window: { fromSct: 1796595335982, toSct: 1796647754677 },
+  },
+  dnssec: { grade: "classical", reason: null, subject: "cloudflare.com", scope: "registrable_only", algorithms: ["ECDSAP256SHA256"], note: "no_pq_dnssec_standard" },
+  tlsKex: { grade: "unknown", reason: "not_in_our_data:tls_kex_not_collected", verdict: null, selectedGroup: null, observedAt: null },
+  sshKex: { grade: "unknown", reason: "not_in_our_data:ssh_kex_not_collected", verdict: null, addresses: null, observedAt: null },
+  coverage: { have: 1, missing: ["certificate", "tlsKex", "sshKex"] },
+  contractVersion: "1",
+  asOf: 1796668326358,
+};
+
+test("should read the live answer's DNSSEC grade and say not in our data for the parts it lacks", () => {
+  const r = parseReadiness("www.cloudflare.com", [CLOUDFLARE_LIVE], NOW);
+  expect(r.facets).toEqual({ certificate: "none", dnssec: "classical", tlsKex: "none", sshKex: "none" });
+  expect(r).toMatchObject({ keyType: null, keyBits: null, sigAlg: null, validationLevel: null, pqGrade: "unknown" });
+  const v = pqRowView({ answer: { live: null, check: r, liveAvailable: false }, firefox: false, shieldOn: false, now: NOW });
+  expect(v.facets.map((f) => `${f.label}: ${f.text}`)).toEqual([
+    "Certificate: not in our data",
+    "DNSSEC: classical only",
+    "TLS key exchange: not in our data",
+    "SSH key exchange: not in our data",
+  ]);
+  expect(v.detail).toBeNull();
 });
 
 test("should read every part as not in our data for no row, and never invent a grade", () => {
   const r = parseReadiness("example.com", [], NOW);
   expect(Object.values(r.facets)).toEqual(["none", "none", "none", "none"]);
   expect(r.keyType).toBeNull();
-  const odd = parseReadiness("example.com", [{ certificate: "excellent", dnssec: 7 }], NOW);
-  expect(odd.facets.certificate).toBe("unknown");
-  expect(odd.facets.dnssec).toBe("none");
+  const odd = parseReadiness("example.com", [{ certificate: { grade: "excellent" }, dnssec: 7, tlsKex: "hybrid", sshKex: { grade: "classical", reason: "not_in_our_data:x" } }], NOW);
+  // A grade the parser does not know is unknown; anything that is not a facet object holds nothing.
+  expect(odd.facets).toEqual({ certificate: "unknown", dnssec: "none", tlsKex: "none", sshKex: "none" });
 });
 
 // ---------------------------------------------------------------- row view
