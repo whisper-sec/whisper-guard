@@ -74,8 +74,22 @@ const FOLDS: [RegExp, string][] = [
   [/vv/g, "w"],
 ];
 
+const isDigit = (ch: string): boolean => ch >= "0" && ch <= "9";
+
+export interface SkeletonOptions {
+  /**
+   * Keep 0 and 1 as digits when they sit in a run of digits that also holds
+   * a digit with no letter stand-in (2-9): that run is a number, so the 0 in
+   * "2026" stays a 0 and a year never spells a brand (#199). A run of only
+   * 0s and 1s still maps ("g00gle", "paypa1"). For the combosquat match,
+   * where a short brand token can land inside a number; the whole-label
+   * confusable match keeps the full map, so "02" still collides with "o2".
+   */
+  keepNumbers?: boolean;
+}
+
 /** Skeleton of one label (no dots). Empty input yields an empty skeleton. */
-export function skeletonLabel(rawLabel: string): string {
+export function skeletonLabel(rawLabel: string, opts: SkeletonOptions = {}): string {
   let s = labelToUnicode(rawLabel).normalize("NFC").toLowerCase();
   // Fullwidth forms -> ASCII.
   s = s.replace(/[\uff01-\uff5e]/g, (ch) =>
@@ -83,8 +97,22 @@ export function skeletonLabel(rawLabel: string): string {
   );
   // Strip combining marks (a-acute -> a, c-cedilla -> c) via NFD.
   s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const chars = [...s];
   let out = "";
-  for (const ch of s) out += MAP[ch] ?? ch;
+  for (let i = 0; i < chars.length; ) {
+    if (opts.keepNumbers && isDigit(chars[i]!)) {
+      let j = i;
+      while (j < chars.length && isDigit(chars[j]!)) j++;
+      const run = chars.slice(i, j);
+      const isNumber = run.some((d) => MAP[d] === undefined);
+      for (const d of run) out += isNumber ? d : (MAP[d] ?? d);
+      i = j;
+      continue;
+    }
+    const ch = chars[i]!;
+    out += MAP[ch] ?? ch;
+    i++;
+  }
   for (const [re, to] of FOLDS) out = out.replace(re, to);
   return out;
 }
