@@ -122,4 +122,7 @@ Source: https://github.com/whisper-sec/whisper-guard (MIT). Build: npm ci && npm
 step differs: a transparent margin goes around the mark before it is
 thickened. `gen-icons.mjs` trims the mark tight and then thickens it, so the
 outer edge of each ring is cut flat by the edge of its own image. That is
-hard to see at 128 pixels and plain at 300.
+hard to see at 128 pixels and plain at 300. The rim is drawn at full
+strength, as on the shipped toolbar tiles and `store-icon-128.png`: the
+plate's 0.45 rim opacity was ignored by the renderer that drew those, and a
+current ImageMagick applies it and dims the rim.
