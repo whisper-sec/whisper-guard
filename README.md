@@ -459,6 +459,11 @@ read from the environment and never appears in any artifact. Fail-open
 `dist/whisper-guard-firefox-<v>.zip`. Listing copy, permission
 justifications, and reviewer notes live in [`store/`](store/).
 
+For every Firefox submission, refresh the "What changed since" point in
+[`store/firefox-amo.md`](store/firefox-amo.md) (both the paste-ready and the
+background notes) for the new build, and attach the source zip described in its
+"Source code" section (answer Yes to the add-ons store's source-code question).
+
 ## Architecture
 
 ```

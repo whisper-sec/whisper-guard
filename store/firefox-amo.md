@@ -43,22 +43,11 @@ Upload `dist/whisper-guard-firefox-<version>.zip` (built by
 
 ## Review notes (paste into "Notes for reviewers")
 
-- **What changed since 2.7.1.** Bug fixes only. The permission lists, the
+- **What changed since 2.9.0.** A fix to the on-device look-alike detector
+  only: a site name that carries a number, such as a year, is no longer
+  wrongly flagged as a look-alike of a brand. The permission lists, the
   endpoints and the data categories are unchanged; both manifests differ from
-  2.7.1 in the version alone. The page scan sends less: only the hostnames it
-  finds. The IP addresses, file hashes and CVE ids it finds read "Not
-  assessed" and are no longer sent. For a private-window tab the tab's state,
-  the destination log and the session risk list are not written, and the page
-  check, the click hold and the two scans do not cache their answers. A block
-  on a known threat, a "continue anyway" the user chooses there, and what the
-  warning page or the panel reads for the site it shows can last until the
-  browser closes. A page of the add-on itself may send the background any
-  message kind; any other sender may send only the four kinds the on-page
-  layer sends. The warning page works only as the top-level page of its tab,
-  and states a block and offers Continue only when the background answers
-  that it is blocking that host. A sign-in, a pasted key or a sign-out
-  re-checks the tabs already open: the same hostname-only request to the same
-  endpoint.
+  2.9.0 in the version alone.
 - `dns`: declared, not optional on Firefox. Used only for `*.ts.net` names; one
   connects directly only if it resolves to a Tailscale address.
 - `proxy`: optional, requested on a click when the user turns on "Protect
@@ -89,8 +78,23 @@ Full notes: https://github.com/whisper-sec/whisper-guard/blob/main/store/firefox
 
 The full text behind the paste-ready notes above.
 
-- **What changed since 2.7.1.** Fixes only, no new permission, endpoint or
-  data category; both manifests differ from 2.7.1 in the version alone.
+- **What changed since 2.9.0.** A fix to the on-device look-alike detector
+  only: a site name that carries a number, such as a year, is no longer
+  wrongly flagged as a look-alike of a brand. No new permission, endpoint or
+  data category; both manifests differ from 2.9.0 in the version alone.
+- **What changed in 2.9.0.** A Post-quantum row in the panel. Two optional
+  permissions, `webRequest` and `webRequestBlocking`, requested only together
+  with the Active Shield grant; Firefox shows no prompt for them. One more
+  query to the same endpoint, `graph.whisper.online`: the stored check
+  `whisper.pq.readiness`, carrying only the site's hostname, sent when the
+  user opens the panel (never while browsing), kept for a day, and not sent
+  when the live check is off. The row's "Full report" link opens
+  `https://console.whisper.security` on the user's click. No new data
+  category.
+- **What changed in 2.8.0.** A redesign of the panel and settings. No new
+  permission, endpoint or data category.
+- **What changed in 2.7.2.** Fixes only, no new permission, endpoint or
+  data category; both manifests differed from 2.7.1 in the version alone.
   Page scan: it sends less. The scan makes no explain call any more, so only
   the hostnames it finds are sent. In 2.7.1 the file hashes, CVE ids and IP
   addresses it found were sent as well, for an explanation the list never
@@ -231,6 +235,21 @@ The full text behind the paste-ready notes above.
   host, and an unsigned corpus payload is always rejected. So the declared
   `get.whisper.online` host permission may show no traffic during review;
   that is expected.
+
+## Source code
+
+When the add-ons store asks "Do you need to submit source code?", answer Yes:
+`scripts/build.mjs` bundles the TypeScript with esbuild, so the package is not
+the source. Make the source zip from the release tag and upload it:
+
+```
+git archive --format=zip --prefix=whisper-guard-<v>/ \
+  -o dist/whisper-guard-source-<v>.zip v<v>
+```
+
+Check it before uploading: unzip it into an empty directory, run `npm ci` and
+`node scripts/build.mjs firefox` there, and compare `dist/firefox` with the
+unpacked upload package (`diff -r`); the files must be identical. Node 22.
 
 ## Screenshots
 

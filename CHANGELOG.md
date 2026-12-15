@@ -2,6 +2,14 @@
 
 What changed for people who use Whisper Guard, newest release first.
 
+## 2.9.1
+
+No new permissions, no new endpoints, and no new data collected.
+
+### Fixed
+
+- The look-alike bar no longer warns on a site name that carries a number, such as a year. Before, a name like igf2026.ke was said to look like o2.co.uk.
+
 ## 2.9.0
 
 Firefox gains two optional permissions, `webRequest` and `webRequestBlocking`, requested only together with Active Shield. Updating asks for nothing.
