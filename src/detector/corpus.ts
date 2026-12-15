@@ -6,7 +6,10 @@
 // updater) overrides it when its version is higher. Indexes are rebuilt
 // lazily and are cheap (one pass over ~1000 brands).
 
-import bundled from "./corpus-data.json";
+// The `with { type: "json" }` attribute keeps this importable both ways, as
+// in shared/psl.ts: bundled by esbuild, and loaded by Node's ESM loader for
+// the Playwright detector spec (e2e/detector-numbers.spec.ts).
+import bundled from "./corpus-data.json" with { type: "json" };
 import type { Corpus, CorpusBrand } from "../shared/types";
 import { registrableDomain, splitRegistrable } from "../shared/psl";
 import { skeletonLabel } from "./skeleton";
@@ -68,13 +71,15 @@ export function buildIndex(corpus: Corpus): CorpusIndex {
     if (stripped !== skel) addMulti(bySkeleton, stripped, brand);
     brandDomains.push([domain, reg, brand]);
     const comboAllowed = !brand.noCombo && (brand.comboOk === true || sld.length >= COMBO_MIN_TOKEN);
+    // Combo tokens are matched against the number-keeping skeleton (#199),
+    // so they are built with the same one.
     if (comboAllowed) {
-      comboTokens.push({ token: sld, skelToken: skeletonLabel(sld), brand });
+      comboTokens.push({ token: sld, skelToken: skeletonLabel(sld, { keepNumbers: true }), brand });
     }
     // Explicitly curated extra tokens bypass the gates: curation is intent.
     for (const t of brand.tokens ?? []) {
       const token = t.toLowerCase();
-      comboTokens.push({ token, skelToken: skeletonLabel(token), brand });
+      comboTokens.push({ token, skelToken: skeletonLabel(token, { keepNumbers: true }), brand });
     }
   }
   const defensive = new Set<string>((corpus.defensiveSuffixes ?? []).map((s) => s.toLowerCase()));

@@ -116,10 +116,14 @@ export async function detect(
     }
   }
 
-  // (c2) Combosquat: brand token inside the SLD with more around it.
+  // (c2) Combosquat: brand token inside the SLD with more around it. The
+  // skeleton here keeps numbers as numbers: a digit is a token boundary, so
+  // with the full map O2's "o2" matched inside "igf2o26", the skeleton of
+  // the year in igf2026 (#199).
+  const comboSkel = skeletonLabel(sld, { keepNumbers: true });
   for (const t of idx.comboTokens) {
     if (t.token === sld) continue; // that case is the TLD-swap axis
-    if (tokenInLabel(sld, t.token) || tokenInLabel(skel, t.skelToken)) {
+    if (tokenInLabel(sld, t.token) || tokenInLabel(comboSkel, t.skelToken)) {
       return hit("combosquat", "medium", t.brand, reg);
     }
   }
