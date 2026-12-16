@@ -117,12 +117,8 @@ Source: https://github.com/whisper-sec/whisper-guard (MIT). Build: npm ci && npm
 ## The 300x300 logo
 
 `store/store-icon-300.png` is the toolbar's `base` tile (the brand mark from
-`assets/logo.png` on the dark plate), built with the recipe in
-`scripts/gen-icons.mjs` at its 512 working size and downsampled to 300. One
-step differs: a transparent margin goes around the mark before it is
-thickened. `gen-icons.mjs` trims the mark tight and then thickens it, so the
-outer edge of each ring is cut flat by the edge of its own image. That is
-hard to see at 128 pixels and plain at 300. The rim is drawn at full
-strength, as on the shipped toolbar tiles and `store-icon-128.png`: the
-plate's 0.45 rim opacity was ignored by the renderer that drew those, and a
-current ImageMagick applies it and dims the rim.
+`assets/logo.png` on the dark plate) as `scripts/gen-icons.mjs` draws it at
+its 512 working size, downsampled to 300. The script writes only the toolbar
+sizes, so the 300 is made from its 512 tile by hand; the same tile gives
+`icons/base-128.png` pixel for pixel. Rebuild it when the toolbar tile
+changes.
