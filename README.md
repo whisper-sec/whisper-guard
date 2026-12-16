@@ -457,7 +457,9 @@ read from the environment and never appears in any artifact. Fail-open
 
 `npm run package` produces `dist/whisper-guard-chromium-<v>.zip` and
 `dist/whisper-guard-firefox-<v>.zip`. Listing copy, permission
-justifications, and reviewer notes live in [`store/`](store/).
+justifications, and reviewer notes live in [`store/`](store/). Microsoft Edge
+Add-ons takes the same Chromium zip as the Chrome Web Store; its fields are in
+[`store/edge-addons.md`](store/edge-addons.md).
 
 For every Firefox submission, refresh the "What changed since" point in
 [`store/firefox-amo.md`](store/firefox-amo.md) (both the paste-ready and the
