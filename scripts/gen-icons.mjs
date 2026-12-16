@@ -50,7 +50,10 @@ const C = {
   plateDark: "#12101f", // dark with a faint violet cast: the brand resting plate
   plateGray: "#1c2130", // signed-out: muted, protection still on-device
   groundQuiet: "#1a1a2e", // ground of the not-checked tile
-  rim: "#8a5cc7", // a faint Whisper-violet rim on the brand resting plate
+  // The Whisper-violet rim of the brand resting plate, at full strength: the
+  // renderer that drew the shipped tiles ignored the 0.45 opacity this rim once
+  // carried, and newer ImageMagick applies it, so it is left out.
+  rim: "#8a5cc7",
   slate: "#94a3b8", // the lock on the signed-out tile
   // The MARK fills, drawn flat.
   markViolet: "#8b6bff", // brand mark on the brand resting plate
@@ -77,15 +80,23 @@ const WORK = mkdtempSync(join(tmpdir(), "whisper-guard-icons-"));
 // stroke-thickened variants (the raw ring strokes are ~1px at 16px and
 // anti-alias away, so we dilate the silhouette a touch so the mark reads
 // crisply at toolbar size, HERO-sized).
+//
+// The trimmed mark touches its own edges, and dilation cannot grow the
+// canvas, so a transparent margin goes round it first; without it the outer
+// edge of each ring is cut flat. MARK_PAD must cover the Disk:4 radius.
+const MARK_PAD = 8;
 const markBrand = join(WORK, "mark-brand.png");
 const markMask = join(WORK, "mark-mask.png");
 convert([LOGO, "-crop", "260x250+0+0", "+repage", "-trim", "+repage", markBrand]);
-convert([markBrand, "-alpha", "extract", markMask]);
 const [markSrcW, markSrcH] = execFileSync("identify", ["-format", "%w %h", markBrand])
   .toString()
   .trim()
   .split(" ")
   .map(Number);
+convert([markBrand, "-bordercolor", "none", "-border", String(MARK_PAD), "+repage", "-alpha", "extract", markMask]);
+// The padded mark's size over the trimmed mark's: the resize box and the
+// embedded image grow by this so the mark itself keeps its size.
+const MARK_GROW = (Math.max(markSrcW, markSrcH) + 2 * MARK_PAD) / Math.max(markSrcW, markSrcH);
 
 // Dilate once so the shape stays crisp at 16px; recolour from the fattened mask.
 const markMaskFat = join(WORK, "mark-mask-fat.png");
@@ -101,11 +112,11 @@ recolorMark(C.markVioletMuted, markVioletMuted);
 recolorMark(C.markNeutral, markNeutral);
 
 // 2) Tiles in the 64-unit design space. `plate()` is the inset brand plate
-// (60 x 60, a faint violet rim on the calm one): it serves `base` and
+// (60 x 60, a violet rim on the calm one): it serves `base` and
 // `signedout`. `tile()` is the full-bleed square of the not-checked state.
 function plate(fill, { rim = false } = {}) {
   const rimEl = rim
-    ? `<rect x="4" y="4" width="56" height="56" rx="14" fill="none" stroke="${C.rim}" stroke-width="1.5" opacity="0.45"/>`
+    ? `<rect x="4" y="4" width="56" height="56" rx="14" fill="none" stroke="${C.rim}" stroke-width="1.5"/>`
     : "";
   return `<rect x="2" y="2" width="60" height="60" rx="16" fill="${fill}"/>${rimEl}`;
 }
@@ -133,8 +144,10 @@ if (Object.keys(STATES).sort().join() !== [...GENERATED_STATES].sort().join()) {
 }
 
 // HERO mark geometry: 44 of 64 units, centred, and lifted 2 units on the rows
-// marked `lift`, so the lock keeps clear ground at the bottom-right.
-const MARK_W = Math.round((44 / 64) * BASE);
+// marked `lift`, so the lock keeps clear ground at the bottom-right. The box
+// is for the padded mark, so the mark inside it stays 44 units.
+const MARK_UNITS = 44;
+const MARK_W = Math.round((MARK_UNITS / 64) * BASE * MARK_GROW);
 const MARK_DY = Math.round((-2 / 64) * BASE);
 
 function svgAt(body, px) {
@@ -177,8 +190,9 @@ for (const [state, spec] of Object.entries(STATES)) {
 
   // Self-contained design source: the same layers, mark embedded inline.
   const markB64 = readFileSync(markResized).toString("base64");
-  const markUnits = 44;
-  const markUnitsH = (markUnits * markSrcH) / markSrcW;
+  // The trimmed mark is MARK_UNITS wide; the padded image is wider by its margin.
+  const markUnits = (MARK_UNITS * (markSrcW + 2 * MARK_PAD)) / markSrcW;
+  const markUnitsH = (MARK_UNITS * (markSrcH + 2 * MARK_PAD)) / markSrcW;
   const markSvg = `<image x="${32 - markUnits / 2}" y="${(spec.lift ? 31 : 32) - markUnitsH / 2}" width="${markUnits}" href="data:image/png;base64,${markB64}"/>`;
   const svgOut = join(SVG_DIR, `${state}.svg`);
   assertGeneratedTarget(svgOut);
