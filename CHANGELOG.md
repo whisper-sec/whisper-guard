@@ -2,7 +2,9 @@
 
 What changed for people who use Whisper Guard, newest release first.
 
-## Unreleased
+## 2.9.3
+
+No new permissions, no new endpoints, and no new data collected.
 
 ### Fixed
 
