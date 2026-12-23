@@ -855,7 +855,7 @@
     { "name": "CNN", "domain": "cnn.com", "comboOk": true },
     { "name": "Reuters", "domain": "reuters.com", "legit": ["thomsonreuters.com"] },
     { "name": "Bloomberg", "domain": "bloomberg.com" },
-    { "name": "Dun & Bradstreet", "domain": "dnb.com" },
+    { "name": "Dun & Bradstreet", "domain": "dnb.com", "legit": ["dnb.ai", "dnb.co.id", "dnb.com.eg", "dnb.com.my", "dnb.com.tw", "dnb.com.ua", "iaa-dnb.com"] },
     { "name": "Financial Times", "domain": "ft.com", "noCombo": true }
   ]
 }

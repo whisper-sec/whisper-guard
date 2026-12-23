@@ -10,15 +10,28 @@
 // by Node's ESM loader (the Playwright unit spec for the decision core).
 import pslData from "./psl-data.json" with { type: "json" };
 
+const data = pslData as { rules: string[]; privateFrom: number };
+
 const exact = new Set<string>();
 const wildcard = new Set<string>();
 const exception = new Set<string>();
+// The rules of the list's PRIVATE section (index privateFrom on): suffixes
+// a company runs and hands names out under, such as de.com, uk.net or a
+// hosting platform, as opposed to the ICANN section a TLD registry runs.
+const privateExact = new Set<string>();
+const privateWildcard = new Set<string>();
 
-for (const rule of (pslData as { rules: string[] }).rules) {
+data.rules.forEach((rule, i) => {
+  const isPrivate = i >= data.privateFrom;
   if (rule.startsWith("!")) exception.add(rule.slice(1));
-  else if (rule.startsWith("*.")) wildcard.add(rule.slice(2));
-  else exact.add(rule);
-}
+  else if (rule.startsWith("*.")) {
+    wildcard.add(rule.slice(2));
+    if (isPrivate) privateWildcard.add(rule.slice(2));
+  } else {
+    exact.add(rule);
+    if (isPrivate) privateExact.add(rule);
+  }
+});
 
 /**
  * Length in labels of the public suffix of `host`, per PSL semantics.
@@ -58,6 +71,19 @@ export function registrableDomain(hostname: string): string | null {
   const suffix = suffixLabelCount(labels);
   if (labels.length <= suffix) return null;
   return labels.slice(labels.length - suffix - 1).join(".");
+}
+
+/**
+ * True when `suffix` (a public suffix as splitRegistrable returns it) comes
+ * from the list's PRIVATE section, by an exact rule or a wildcard: a name
+ * under it is open to anyone the company serves (gov.uk.net is "gov" on
+ * CentralNic's uk.net), unlike a registry suffix such as com.sg.
+ */
+export function isPrivateSuffix(suffix: string): boolean {
+  if (privateExact.has(suffix)) return true;
+  if (exact.has(suffix)) return false;
+  const dot = suffix.indexOf(".");
+  return dot > 0 && privateWildcard.has(suffix.slice(dot + 1));
 }
 
 /**

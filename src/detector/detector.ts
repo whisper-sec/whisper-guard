@@ -14,7 +14,7 @@
 // brand-adjacent allowlist, and the user's own allowlist always win.
 
 import type { CorpusBrand, DetectorHit } from "../shared/types";
-import { registrableDomain, splitRegistrable } from "../shared/psl";
+import { isPrivateSuffix, registrableDomain, splitRegistrable } from "../shared/psl";
 import { damerauLevenshtein, skeletonLabel } from "./skeleton";
 import { getIndex } from "./corpus";
 
@@ -109,10 +109,21 @@ export async function detect(
   }
 
   // (c1) Brand-subdomain: the full brand domain used as a leading subdomain
-  // chain of a different registrable domain (paypal.com.evil.example).
-  for (const [bDomain, bReg, b] of idx.brandDomains) {
-    if (host.startsWith(bDomain + ".") && reg !== bReg) {
-      return hit("brand-subdomain", "medium", b, reg);
+  // chain of a different registrable domain (paypal.com.evil.example). A
+  // host that is itself the registrable domain on a registry-run suffix has
+  // no subdomain part to wear the brand in: dnb.com.sg is the label dnb on
+  // the suffix com.sg, which is the TLD-swap axis above, with its anyTld and
+  // defensive-suffix gates. Read as a subdomain chain it flagged D&B
+  // Singapore as a copy of dnb.com. On a privately run suffix the same shape
+  // is a name anyone can buy (gov.uk.net is "gov" on uk.net), and for an
+  // anyTld brand this rule is the only one that sees it, so it still runs.
+  // A host on someone's own com.<x> domain has a subdomain part
+  // (paypal.com.example is paypal on com.example) and is caught either way.
+  if (host !== reg || isPrivateSuffix(suffix)) {
+    for (const [bDomain, bReg, b] of idx.brandDomains) {
+      if (host.startsWith(bDomain + ".") && reg !== bReg) {
+        return hit("brand-subdomain", "medium", b, reg);
+      }
     }
   }
 
@@ -122,7 +133,10 @@ export async function detect(
   // the year in igf2026 (#199).
   const comboSkel = skeletonLabel(sld, { keepNumbers: true });
   for (const t of idx.comboTokens) {
-    if (t.token === sld) continue; // that case is the TLD-swap axis
+    // The brand's own label is the TLD-swap axis, above: the token itself
+    // as the whole label, or the brand's full label holding one of its own
+    // curated tokens (mercedes-benz.de holds "mercedes").
+    if (t.token === sld || t.brandSld === sld) continue;
     if (tokenInLabel(sld, t.token) || tokenInLabel(comboSkel, t.skelToken)) {
       return hit("combosquat", "medium", t.brand, reg);
     }
