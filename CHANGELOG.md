@@ -2,6 +2,14 @@
 
 What changed for people who use Whisper Guard, newest release first.
 
+## Unreleased
+
+### Fixed
+
+- The look-alike bar no longer warns on Dun & Bradstreet's sites for Singapore, Malaysia, Taiwan, Indonesia, Egypt, Ukraine and the Maghreb, or on dnb.ai. Before, dnb.com.sg was said to look like dnb.com, and the others like dnb.no, the site of DNB Bank in Norway.
+- The look-alike bar no longer warns on a brand's own country site typed without www, such as google.com.au. Before, it was read as the brand's name used to disguise another site.
+- The look-alike bar no longer warns on Mercedes-Benz's country sites, such as mercedes-benz.de. Before, they were said to look like mercedes-benz.com.
+
 ## 2.9.2
 
 No new permissions, no new endpoints, and no new data collected.

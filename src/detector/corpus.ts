@@ -18,6 +18,8 @@ export interface ComboToken {
   token: string;
   skelToken: string;
   brand: CorpusBrand;
+  /** The brand's own label (the SLD of its registrable domain). */
+  brandSld: string;
 }
 
 export interface CorpusIndex {
@@ -74,12 +76,12 @@ export function buildIndex(corpus: Corpus): CorpusIndex {
     // Combo tokens are matched against the number-keeping skeleton (#199),
     // so they are built with the same one.
     if (comboAllowed) {
-      comboTokens.push({ token: sld, skelToken: skeletonLabel(sld, { keepNumbers: true }), brand });
+      comboTokens.push({ token: sld, skelToken: skeletonLabel(sld, { keepNumbers: true }), brand, brandSld: sld });
     }
     // Explicitly curated extra tokens bypass the gates: curation is intent.
     for (const t of brand.tokens ?? []) {
       const token = t.toLowerCase();
-      comboTokens.push({ token, skelToken: skeletonLabel(token, { keepNumbers: true }), brand });
+      comboTokens.push({ token, skelToken: skeletonLabel(token, { keepNumbers: true }), brand, brandSld: sld });
     }
   }
   const defensive = new Set<string>((corpus.defensiveSuffixes ?? []).map((s) => s.toLowerCase()));
