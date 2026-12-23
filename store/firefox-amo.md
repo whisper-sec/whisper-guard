@@ -43,11 +43,14 @@ Upload `dist/whisper-guard-firefox-<version>.zip` (built by
 
 ## Review notes (paste into "Notes for reviewers")
 
-- **What changed since 2.9.1.** One brand added to the bundled brand list of
-  the on-device look-alike detector, so dnb.com (Dun & Bradstreet) is no
-  longer flagged as a look-alike of dnb.no (DNB Bank), and redrawn toolbar
-  icons. The permission lists, the endpoints and the data categories are
-  unchanged; both manifests differ from 2.9.1 in the version alone.
+- **What changed since 2.9.1 (in 2.9.2 and 2.9.3).** Fixes to the on-device
+  look-alike detector only: Dun & Bradstreet's sites (dnb.com and its
+  country sites) and other brands' own country sites, such as
+  mercedes-benz.de, are no longer flagged as look-alikes, and the toolbar
+  icons are redrawn. The bundled Public Suffix List gained one field marking
+  where its private section starts; its rules are unchanged. The permission
+  lists, the endpoints and the data categories are unchanged; both manifests
+  differ from 2.9.1 in the version alone.
 - `dns`: declared, not optional on Firefox. Used only for `*.ts.net` names; one
   connects directly only if it resolves to a Tailscale address.
 - `proxy`: optional, requested on a click when the user turns on "Protect
@@ -78,12 +81,21 @@ Full notes: https://github.com/whisper-sec/whisper-guard/blob/main/store/firefox
 
 The full text behind the paste-ready notes above.
 
-- **What changed since 2.9.1.** One brand added to the bundled brand list of
-  the on-device look-alike detector, so dnb.com (Dun & Bradstreet) is no
-  longer flagged as a look-alike of dnb.no (DNB Bank). The toolbar icons are
-  redrawn so the outer edges of the rings are round. No new permission,
-  endpoint or data category; both manifests differ from 2.9.1 in the version
-  alone.
+- **What changed since 2.9.1 (in 2.9.2 and 2.9.3).** Fixes to the on-device
+  look-alike detector only. No new permission, endpoint or data category;
+  both manifests differ from 2.9.1 in the version alone.
+  - 2.9.3: a brand's own country site is no longer read as a disguise. The
+    brand-subdomain rule now skips a host that is itself the registrable
+    domain on a registry suffix (dnb.com.sg, google.com.au), and still runs
+    on the Public Suffix List's private section, where anyone can get such a
+    name. To tell the two apart, the bundled list gained one field,
+    `privateFrom`, the index of its first private rule; the rules are
+    unchanged. The combosquat rule no longer matches a brand's own token
+    inside its own name (mercedes-benz.de). Dun & Bradstreet's country sites
+    are listed as its own.
+  - 2.9.2: Dun & Bradstreet (dnb.com) added to the brand list, so it is no
+    longer flagged as a look-alike of dnb.no (DNB Bank). The toolbar icons are
+    redrawn so the outer edges of the rings are round.
 - **What changed in 2.9.1.** A fix to the on-device look-alike detector
   only: a site name that carries a number, such as a year, is no longer
   wrongly flagged as a look-alike of a brand. No new permission, endpoint or
