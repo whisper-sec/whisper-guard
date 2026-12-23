@@ -34,7 +34,8 @@ export interface CorpusIndex {
   allow: Set<string>;
   // precomputed combosquat tokens (already gated by noCombo/comboOk/length).
   comboTokens: ComboToken[];
-  // precomputed [brandDomain, brandRegistrable, brand] for subdomain abuse.
+  // precomputed [domain, registrable, brand] for subdomain abuse: every
+  // brand's main domain, then the other domains brands own (`legit`).
   brandDomains: [string, string, CorpusBrand][];
   // suffixes where the exact-SLD TLD-swap axis is suppressed (brand-defensive).
   defensive: Set<string>;
@@ -82,6 +83,23 @@ export function buildIndex(corpus: Corpus): CorpusIndex {
     for (const t of brand.tokens ?? []) {
       const token = t.toLowerCase();
       comboTokens.push({ token, skelToken: skeletonLabel(token, { keepNumbers: true }), brand, brandSld: sld });
+    }
+  }
+  // A brand's other own domains are worn as a subdomain the same way
+  // (amazon.co.uk.evil.example, live.com.evil.example). They come after
+  // every main domain, so a host a main domain catches keeps that brand.
+  // Left out: a domain that is already some brand's main domain or listed
+  // earlier (the first one wins), and a domain that is itself a public
+  // suffix, such as github.io or vercel.app: the names under it are
+  // anyone's, and the brand's own sign-in is not there.
+  const seen = new Set(brandDomains.map(([d]) => d));
+  for (const brand of corpus.brands) {
+    for (const l of brand.legit ?? []) {
+      const domain = l.toLowerCase();
+      const reg = registrableDomain(domain);
+      if (!reg || seen.has(domain)) continue;
+      seen.add(domain);
+      brandDomains.push([domain, reg, brand]);
     }
   }
   const defensive = new Set<string>((corpus.defensiveSuffixes ?? []).map((s) => s.toLowerCase()));

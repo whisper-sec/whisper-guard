@@ -40,9 +40,10 @@ const FONTS = "paypa1-bar-fonts-e2e.com";
 const KEY_ENTER = "paypa1-bar-enter-e2e.com";
 const KEY_SPACE = "paypa1-bar-space-e2e.com";
 const CLICK = "paypa1-bar-click-e2e.com";
-// A look-alike of the longest brand domain in the detector corpus.
-const LONG = "canadapost-bar-long-e2e.com";
-const LONG_BRAND = "canadapost-postescanada.ca";
+// A look-alike of the longest domain the detector can name. A brand's other
+// own domains count: a host that wears one as a subdomain is named by it.
+const LONG = "sonyentertainmentnetwork.com.bar-long-e2e.com";
+const LONG_BRAND = "sonyentertainmentnetwork.com";
 const BRAND_DOMAIN = "paypal.com";
 const TAIL = " Be careful with passwords and payment details.";
 

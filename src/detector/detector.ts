@@ -25,14 +25,17 @@ function hit(
   severity: DetectorHit["severity"],
   brand: CorpusBrand,
   matched: string,
+  // The brand's domain the site looks like: its main one, unless the host
+  // wears another of the brand's own (amazon.co.uk.evil.example).
+  looksLike: string = brand.domain,
 ): DetectorHit {
   return {
     kind,
     severity,
     brand: brand.name,
-    brandDomain: brand.domain,
+    brandDomain: looksLike,
     matched,
-    goTo: `https://${brand.domain}/`,
+    goTo: `https://${looksLike}/`,
   };
 }
 
@@ -108,8 +111,9 @@ export async function detect(
     }
   }
 
-  // (c1) Brand-subdomain: the full brand domain used as a leading subdomain
-  // chain of a different registrable domain (paypal.com.evil.example). A
+  // (c1) Brand-subdomain: a full domain of a brand, its main one or another
+  // it owns, used as a leading subdomain chain of a different registrable
+  // domain (paypal.com.evil.example, amazon.co.uk.evil.example). A
   // host that is itself the registrable domain on a registry-run suffix has
   // no subdomain part to wear the brand in: dnb.com.sg is the label dnb on
   // the suffix com.sg, which is the TLD-swap axis above, with its anyTld and
@@ -122,7 +126,7 @@ export async function detect(
   if (host !== reg || isPrivateSuffix(suffix)) {
     for (const [bDomain, bReg, b] of idx.brandDomains) {
       if (host.startsWith(bDomain + ".") && reg !== bReg) {
-        return hit("brand-subdomain", "medium", b, reg);
+        return hit("brand-subdomain", "medium", b, reg, bDomain);
       }
     }
   }
