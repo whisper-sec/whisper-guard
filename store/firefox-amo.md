@@ -43,11 +43,11 @@ Upload `dist/whisper-guard-firefox-<version>.zip` (built by
 
 ## Review notes (paste into "Notes for reviewers")
 
-- **What changed since 2.9.0.** A fix to the on-device look-alike detector
-  only: a site name that carries a number, such as a year, is no longer
-  wrongly flagged as a look-alike of a brand. The permission lists, the
-  endpoints and the data categories are unchanged; both manifests differ from
-  2.9.0 in the version alone.
+- **What changed since 2.9.1.** One brand added to the bundled brand list of
+  the on-device look-alike detector, so dnb.com (Dun & Bradstreet) is no
+  longer flagged as a look-alike of dnb.no (DNB Bank), and redrawn toolbar
+  icons. The permission lists, the endpoints and the data categories are
+  unchanged; both manifests differ from 2.9.1 in the version alone.
 - `dns`: declared, not optional on Firefox. Used only for `*.ts.net` names; one
   connects directly only if it resolves to a Tailscale address.
 - `proxy`: optional, requested on a click when the user turns on "Protect
@@ -78,10 +78,16 @@ Full notes: https://github.com/whisper-sec/whisper-guard/blob/main/store/firefox
 
 The full text behind the paste-ready notes above.
 
-- **What changed since 2.9.0.** A fix to the on-device look-alike detector
+- **What changed since 2.9.1.** One brand added to the bundled brand list of
+  the on-device look-alike detector, so dnb.com (Dun & Bradstreet) is no
+  longer flagged as a look-alike of dnb.no (DNB Bank). The toolbar icons are
+  redrawn so the outer edges of the rings are round. No new permission,
+  endpoint or data category; both manifests differ from 2.9.1 in the version
+  alone.
+- **What changed in 2.9.1.** A fix to the on-device look-alike detector
   only: a site name that carries a number, such as a year, is no longer
   wrongly flagged as a look-alike of a brand. No new permission, endpoint or
-  data category; both manifests differ from 2.9.0 in the version alone.
+  data category; both manifests differed from 2.9.0 in the version alone.
 - **What changed in 2.9.0.** A Post-quantum row in the panel. Two optional
   permissions, `webRequest` and `webRequestBlocking`, requested only together
   with the Active Shield grant; Firefox shows no prompt for them. One more
