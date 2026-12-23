@@ -2,6 +2,12 @@
 
 What changed for people who use Whisper Guard, newest release first.
 
+## Unreleased
+
+### Fixed
+
+- The look-alike bar now warns on a site that puts one of a brand's other own sites in front of its name, such as amazon.co.uk.example-login.com, and names the site it copies. Before, only the brand's main site was caught this way, such as paypal.com.example-login.com.
+
 ## 2.9.3
 
 No new permissions, no new endpoints, and no new data collected.

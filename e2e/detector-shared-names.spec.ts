@@ -13,6 +13,11 @@
 // Singapore) read as "dnb.com" worn as a subdomain, and the sites D&B's own
 // country list links for Malaysia, Taiwan, Indonesia, Egypt, Ukraine and
 // the Maghreb read as copies of dnb.no.
+//
+// The gap the other way, up to 2.9.3: only a brand's main domain was looked
+// for as a subdomain disguise, so dnb.co.id.secure-login.com and
+// amazon.co.uk.evil.example, wearing one of the brand's other own domains,
+// got no warning.
 
 import { test, expect } from "@playwright/test";
 import corpusData from "../src/detector/corpus-data.json" with { type: "json" };
@@ -169,4 +174,82 @@ test("a brand's label on an unprotected country suffix is still a TLD swap", asy
   expect(hit?.kind).toBe("tldswap");
   expect(hit?.severity).toBe("high");
   expect(hit?.brandDomain).toBe("paypal.com");
+});
+
+test("a brand's other own domain worn as a subdomain is caught, and the warning names it", async () => {
+  for (const [host, worn] of [
+    ["dnb.co.id.secure-login.com", "dnb.co.id"],
+    ["amazon.co.uk.evil.example", "amazon.co.uk"],
+    ["amazon.co.jp.account-update.com", "amazon.co.jp"],
+    ["hsbc.co.uk.verify-account.net", "hsbc.co.uk"],
+    ["googlemail.com.evil.example", "googlemail.com"],
+    ["live.com.evil.example", "live.com"],
+    // It was a combosquat of amazon.com: the disguise in front is the closer
+    // match, and both are the same medium nudge.
+    ["amazon.co.uk.evil-amazon.com", "amazon.co.uk"],
+    // The whole domain as a name on a privately run suffix, as gov.uk.net.
+    ["live.com.de", "live.com"],
+    ["amazon.co.uk.com", "amazon.co.uk"],
+  ] as const) {
+    const hit = await run(host);
+    expect(hit?.kind, host).toBe("brand-subdomain");
+    expect(hit?.brandDomain, host).toBe(worn);
+    expect(hit?.goTo, host).toBe(`https://${worn}/`);
+  }
+});
+
+test("every other own domain of every brand is caught when worn as a subdomain", async () => {
+  const missed: string[] = [];
+  for (const brand of corpus.brands) {
+    for (const d of brand.legit ?? []) {
+      // A domain that is itself a public suffix is left out: see below.
+      if (registrableDomain(d) === null) continue;
+      const host = `${d}.evil.example`;
+      const hit = await run(host);
+      if (hit?.kind !== "brand-subdomain" || !host.startsWith(`${hit.brandDomain}.`)) missed.push(host);
+    }
+  }
+  expect(missed.length, `missed: ${missed.slice(0, 20).join(", ")}`).toBe(0);
+});
+
+test("a host a brand's main domain catches keeps that domain", async () => {
+  for (const [host, brandDomain] of [
+    ["dnb.com.my.evil.example", "dnb.com"],
+    ["amazon.com.au.secure-login.com.au", "amazon.com"],
+  ] as const) {
+    const hit = await run(host);
+    expect(hit?.kind, host).toBe("brand-subdomain");
+    expect(hit?.brandDomain, host).toBe(brandDomain);
+  }
+});
+
+test("a brand's other own domains are left alone, and so is their label on a registry suffix", async () => {
+  for (const host of [
+    "amazon.co.uk", "www.amazon.co.uk", "googlemail.com", "www.live.com", "login.live.com", "me.com", "www.me.com",
+    // The label me on com.au and live on com.mx, not me.com or live.com
+    // worn as a subdomain.
+    "me.com.au", "www.me.com.au", "live.com.mx",
+  ]) {
+    expect(await run(host), `${host} was flagged`).toBeNull();
+  }
+});
+
+test("no brand's own domain is read as a brand-subdomain disguise", async () => {
+  const flagged: string[] = [];
+  for (const brand of corpus.brands) {
+    for (const d of [brand.domain, ...(brand.legit ?? [])]) {
+      for (const host of [d, `www.${d}`]) {
+        if ((await run(host))?.kind === "brand-subdomain") flagged.push(host);
+      }
+    }
+  }
+  expect(flagged.length, `flagged: ${flagged.slice(0, 20).join(", ")}`).toBe(0);
+});
+
+test("a brand's domain that is itself a public suffix is not looked for as a disguise", async () => {
+  // Anyone gets a name under github.io or vercel.app, and the brand's own
+  // sign-in is not there.
+  for (const host of ["github.io.evil.example", "vercel.app.evil.example", "myshopify.com.evil.example"]) {
+    expect((await run(host))?.kind, host).not.toBe("brand-subdomain");
+  }
 });
