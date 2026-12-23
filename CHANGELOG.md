@@ -2,6 +2,12 @@
 
 What changed for people who use Whisper Guard, newest release first.
 
+## Unreleased
+
+### Fixed
+
+- The look-alike bar no longer warns on dnb.com, the Dun & Bradstreet site. Before, it was said to look like dnb.no, the site of DNB Bank in Norway.
+
 ## 2.9.1
 
 No new permissions, no new endpoints, and no new data collected.
